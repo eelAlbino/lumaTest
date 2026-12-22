@@ -14,6 +14,7 @@ x-php: &php
     QUEUE_CONNECTION: redis
     CACHE_STORE: array
     LOG_CHANNEL: stderr
+  entrypoint: [php, tools/start.php]
   volumes: [key:/run/luma]
   depends_on:
     db: {condition: service_healthy}
@@ -53,6 +54,7 @@ services:
       start_period: 5s
   worker:
     <<: *php
+    hostname: worker
     command: php artisan queue:work --sleep=1 --tries=1
     restart: on-failure
 

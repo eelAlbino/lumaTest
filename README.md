@@ -15,17 +15,23 @@ docker compose up -d --build --wait
 
 Команда запуска повторяема. После изменения файлов пересоберите тем же способом. Для остановки используйте `docker compose down`. Тома сохраняют БД, Redis и автоматически созданный общий ключ Laravel. Удаление томов уничтожит данные и ключ.
 
+При запуске app и worker [скрипт старта](tools/start.php) под блокировкой создаёт ключ на общем томе и передаёт его процессу через APP_KEY. При повторном запуске читает тот же ключ. Повреждённый ключ останавливает запуск. В этом случае восстановите файл из резервной копии. Для новых команд Artisan, которым нужен ключ, используйте `docker compose run --rm app php artisan …`. Команда exec не наследует переменные, установленные скриптом старта.
+
 ## Проверка
 
 [Контроллер](app/Http/ReadyController.php) запускает [проверку](tools/probe.php) в отдельном процессе. SELECT 1 и PING должны пройти за четыре секунды суммарно. Это дороже прямых вызовов, зато ограничивает ожидание даже при зависшем чтении. При ошибке или превышении лимита ответ HTTP 503 и `{"ready":false}`. Несколько процессов HTTP позволяют обслужить запрос одновременно с проверкой Docker. Под нагрузкой ожидание свободного процесса в этот лимит не входит. Проверка не гарантирует возможность записи, наличие таблиц или работу обработчика очереди.
 
-[Тест HTTP](tests/ready.php) проверяет точный ответ с таймаутом шесть секунд. [Тест очереди](tests/worker.php) отправляет подписанное задание и до десяти секунд ждёт уникальную метку в Redis. Успех обозначает код выхода 0. В журнале worker виден DONE.
+[Тест HTTP](tests/ready.php) проверяет точный ответ с таймаутом шесть секунд.
+
+[Тест очереди](tests/worker.php) отправляет подписанное задание и проверяет, что уникальную метку записал другой контейнер с именем хоста worker. Тест читает ключ из общего тома. На отправку и получение метки отведено десять секунд по монотонным часам. Последний запрос к Redis или пауза опроса могут задержать выход. Таймауты подключения и чтения для теста составляют по секунде. Успех обозначает код выхода 0. В журнале worker виден DONE.
 
 ```sh
 docker compose exec -T app php tests/ready.php 200
 docker compose exec -T app php tests/worker.php
 docker compose logs worker
 ```
+
+При отказе выполните `docker compose logs app`. Поле readiness показывает причину (dependency, timeout, process или unexpected), stage — последнюю известную стадию (postgres, redis или unknown). В HTTP остаётся только признак готовности.
 
 На отдельном стенде воспроизведите зависание и восстановление. Если прервали тест, выполните unpause для приостановленного сервиса.
 
@@ -39,6 +45,21 @@ docker compose exec -T app php tests/ready.php 503
 docker compose unpause redis
 docker compose exec -T app php tests/ready.php 200
 ```
+
+### Отрицательные проверки очереди
+
+На отдельном стенде первые три запуска теста должны вернуть 1, последний — 0. Код 124 означает, что внешний лимит остановил зависший тест. Задание, отправленное при паузе worker, может выполниться позже. Метка уникальна и удаляется через минуту.
+
+~~~sh
+docker compose exec -T -e QUEUE_CONNECTION=sync app timeout 12 php tests/worker.php
+docker compose pause worker
+docker compose exec -T app timeout 12 php tests/worker.php
+docker compose unpause worker
+docker compose pause redis
+docker compose exec -T app timeout 12 php tests/worker.php
+docker compose unpause redis
+docker compose exec -T app php tests/worker.php
+~~~
 
 ## Swagger и CI
 

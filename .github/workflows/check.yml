@@ -19,13 +19,27 @@ jobs:
           curl -fsS http://127.0.0.1:18228/docs/swagger-ui.css > /dev/null
           curl -fsS http://127.0.0.1:18228/openapi.json | cmp - public/openapi.json
       - run: |
+          # Ожидаем отказ теста (1). Зависание (124) и сбой запуска должны уронить CI.
+          expect_worker_failure() {
+            local status=0
+            docker compose exec -T "$@" app timeout 12 php tests/worker.php || status=$?
+            test "$status" = 1
+          }
+          expect_worker_failure -e QUEUE_CONNECTION=sync
+          docker compose pause worker
+          expect_worker_failure
+          docker compose unpause worker
           docker compose pause db
           docker compose exec -T app php tests/ready.php 503
           docker compose unpause db
           docker compose exec -T app php tests/ready.php 200
           docker compose pause redis
           docker compose exec -T app php tests/ready.php 503
+          expect_worker_failure
           docker compose unpause redis
           docker compose exec -T app php tests/ready.php 200
+          docker compose exec -T app php tests/worker.php
+          docker compose logs app | grep '"stage":"postgres"'
+          docker compose logs app | grep '"stage":"redis"'
       - if: always()
         run: docker compose down

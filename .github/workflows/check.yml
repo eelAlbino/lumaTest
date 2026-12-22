@@ -1,0 +1,31 @@
+name: Проверка
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose run --build --rm schema --check
+      - run: docker compose up -d --build --wait
+      - run: |
+          docker compose exec -T app php tests/language.php
+          docker compose exec -T app php tests/ready.php 200
+          docker compose exec -T app php tests/worker.php
+          curl -fsS http://127.0.0.1:18228/docs/ > /dev/null
+          curl -fsS http://127.0.0.1:18228/docs/swagger-ui-bundle.js > /dev/null
+          curl -fsS http://127.0.0.1:18228/docs/swagger-ui.css > /dev/null
+          curl -fsS http://127.0.0.1:18228/openapi.json | cmp - public/openapi.json
+      - run: |
+          docker compose pause db
+          docker compose exec -T app php tests/ready.php 503
+          docker compose unpause db
+          docker compose exec -T app php tests/ready.php 200
+          docker compose pause redis
+          docker compose exec -T app php tests/ready.php 503
+          docker compose unpause redis
+          docker compose exec -T app php tests/ready.php 200
+      - if: always()
+        run: docker compose down

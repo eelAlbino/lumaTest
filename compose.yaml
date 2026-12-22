@@ -20,6 +20,12 @@ x-php: &php
     redis: {condition: service_healthy}
 
 services:
+  schema:
+    profiles: [tools]
+    build: .
+    network_mode: none
+    entrypoint: ["php", "tools/openapi.php"]
+    volumes: ["./public:/srv/public", "./resources:/srv/resources:ro", "./app:/srv/app:ro"]
   db:
     image: postgres:17-alpine
     environment:
@@ -40,7 +46,7 @@ services:
   app:
     <<: *php
     ports: ["127.0.0.1:${HTTP_PORT:-18228}:8000"]
-    command: php -S 0.0.0.0:8000 -t public
+    command: env PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:8000 -t public
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "6", "http://localhost:8000/api/ready"]
       interval: 10s

@@ -1,0 +1,26 @@
+<?php
+
+use OpenApi\Generator;
+
+require __DIR__.'/../vendor/autoload.php';
+
+$catalog = require __DIR__.'/../resources/openapi.ru.php';
+$schema = (new Generator())->setVersion('3.0.3')->generate([__DIR__.'/../app']);
+if (!$schema || !$schema->validate()) {
+    exit(1);
+}
+
+$data = json_decode($schema->toJson(), true, flags: JSON_THROW_ON_ERROR);
+array_walk_recursive($data, static function (&$value) use ($catalog) {
+    if (is_string($value) && str_starts_with($value, '@')) {
+        $key = substr($value, 1);
+        $value = $catalog[$key] ?? throw new LogicException($key);
+    }
+});
+
+$json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";
+$file = __DIR__.'/../public/openapi.json';
+if (($argv[1] ?? null) === '--check') {
+    exit(file_get_contents($file) === $json ? 0 : 1);
+}
+exit(file_put_contents($file, $json) === strlen($json) ? 0 : 1);

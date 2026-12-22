@@ -1,0 +1,62 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "theLUMA",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/api/ready": {
+            "get": {
+                "summary": "Проверить готовность API",
+                "description": "Проверяет PostgreSQL и Redis за четыре секунды. Состояние обработчика очереди не проверяется.",
+                "operationId": "1d80c9e5ea7025112be1bf91cfded7d6",
+                "responses": {
+                    "200": {
+                        "description": "Обе зависимости ответили.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "ready"
+                                    ],
+                                    "properties": {
+                                        "ready": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "ready": true
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Проверка завершилась ошибкой или истекло время ожидания.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "ready"
+                                    ],
+                                    "properties": {
+                                        "ready": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "ready": false
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

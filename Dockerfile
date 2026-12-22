@@ -6,3 +6,4 @@ COPY composer.json composer.lock ./
 RUN composer install --no-interaction --no-progress --prefer-dist
 RUN mkdir -p bootstrap/cache storage/logs storage/framework/views
 COPY . .
+RUN cp vendor/swagger-api/swagger-ui/dist/swagger-ui.css vendor/swagger-api/swagger-ui/dist/swagger-ui-bundle.js public/docs/

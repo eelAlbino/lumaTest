@@ -5,6 +5,7 @@ use OpenApi\Generator;
 require __DIR__.'/../vendor/autoload.php';
 
 $catalog = require __DIR__.'/../resources/openapi.ru.php';
+$catalog += require __DIR__.'/../resources/project-examples.php';
 $schema = (new Generator())->setVersion('3.0.3')->generate([__DIR__.'/../app']);
 if (!$schema || !$schema->validate()) {
     exit(1);

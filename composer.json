@@ -5,7 +5,8 @@
         "laravel/framework": "^13.0",
         "predis/predis": "^3.0",
         "zircote/swagger-php": "^6.0",
-        "swagger-api/swagger-ui": "^5.0"
+        "swagger-api/swagger-ui": "^5.0",
+        "ext-intl": "*"
     },
     "autoload": {
         "psr-4": {
@@ -16,5 +17,9 @@
         "platform": {
             "php": "8.4.0"
         }
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12",
+        "opis/json-schema": "^2"
     }
 }

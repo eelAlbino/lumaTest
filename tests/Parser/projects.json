@@ -1,0 +1,98 @@
+{
+  "version": "v1",
+  "projects": {
+    "air": {
+      "brand": "north",
+      "participants": [
+        {
+          "id": "north",
+          "name": "Северный Ветер",
+          "aliases": [
+            "Сев. Ветер",
+            "СеверныйВетер"
+          ],
+          "domain": "sever-veter.ru"
+        },
+        {
+          "id": "south",
+          "name": "Южный Ветер",
+          "aliases": [
+            "Юж. Ветер",
+            "ЮжныйВетер"
+          ],
+          "domain": "yug.example"
+        },
+        {
+          "id": "wind",
+          "name": "Ветер",
+          "aliases": [
+            "WindJet"
+          ],
+          "domain": "wind.example"
+        }
+      ]
+    },
+    "food": {
+      "brand": "bean",
+      "participants": [
+        {
+          "id": "bean",
+          "name": "Зерно",
+          "aliases": [
+            "Zerno",
+            "Зёрнышко"
+          ],
+          "domain": "пример.рф"
+        },
+        {
+          "id": "cup",
+          "name": "Café Noir",
+          "aliases": [
+            "Чёрная чашка",
+            "CN Coffee"
+          ],
+          "domain": "noir.example"
+        },
+        {
+          "id": "mini",
+          "name": "Зерно Мини",
+          "aliases": [
+            "Z-mini"
+          ],
+          "domain": "mini.пример.рф"
+        }
+      ]
+    },
+    "tech": {
+      "brand": "plus",
+      "participants": [
+        {
+          "id": "plus",
+          "name": "Код+",
+          "aliases": [
+            "Code Plus",
+            "Код Плюс"
+          ],
+          "domain": "code.example"
+        },
+        {
+          "id": "fox",
+          "name": "Fox Lab",
+          "aliases": [
+            "ЛисЛаб",
+            "FoxLab"
+          ],
+          "domain": "fox.example"
+        },
+        {
+          "id": "byte",
+          "name": "Байт",
+          "aliases": [
+            "ByteBox"
+          ],
+          "domain": "byte.example"
+        }
+      ]
+    }
+  }
+}

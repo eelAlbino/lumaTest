@@ -26,7 +26,8 @@ final class ExecuteRequest implements ShouldQueue
             $adapter = $input->mode==='offline' ? $executor : match ($input->provider) {
                 'stub'=>app(Stub::class), 'openai'=>new OpenAI(), 'gemini'=>new Gemini(),
             };
-            $result = $adapter->send($input);
+            // После медленного commit не используем старое разрешение.
+            $result = hrtime(true)<=$input->deadline ? $adapter->send($input) : new Result('uncertain_result');
         } catch (Throwable) {
             $result = new Result('uncertain_result');
         }
@@ -39,6 +40,9 @@ final class ExecuteRequest implements ShouldQueue
         } catch (Throwable) {
             // QueryException может включать текст ответа в параметры SQL.
             throw new \RuntimeException((require resource_path('runs.ru.php'))['save_failed']);
+        }
+        if ($result->error === null) {
+            app(\App\Parser\ParseAnswer::class)->afterCommit($this->id);
         }
     }
 }

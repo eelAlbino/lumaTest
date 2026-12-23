@@ -33,6 +33,12 @@ final class RunController
             return response()->json(['data'=>$data], $new ? 202 : 200, ['Location'=>$data['status_url']]);
         } catch (\OutOfBoundsException) {
             return $this->error('missing',404);
+        } catch (\App\Runs\LimitExceeded $e) {
+            $code = 'live_request_limit_exceeded';
+            return response()->json(['code'=>$code,'message'=>(require resource_path('runs.ru.php'))[$code],
+                'required'=>$e->required,'limit'=>$e->limit],422);
+        } catch (\UnexpectedValueException) {
+            return $this->error('quota_config',503);
         } catch (\DomainException $e) {
             return $this->error($e->getMessage(),409);
         } catch (\Throwable) {

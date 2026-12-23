@@ -6,11 +6,12 @@ use App\Runs\Offline;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__.'/ChecksError.php';
 
-/** Настоящие транзакции PostgreSQL. HTTP внутри процесса, без Redis. */
+/** Настоящие транзакции PostgreSQL. HTTP внутри процесса, с Redis. */
 final class RunsTest extends TestCase
 {
     use ChecksError;
@@ -40,7 +41,7 @@ final class RunsTest extends TestCase
     }
 
     /** Возвращаем данные либо ошибку, сверяя Location отдельно. */
-    private function post(int $status, string $key = 'Demo', ?array $body = null): array
+    private function post(int $status, string $key = 'Demo', ?array $body = null, ?string $expectedCode = null): array
     {
         $request = Request::create("/api/projects/$this->project/runs", 'POST',
             server:['CONTENT_TYPE'=>'application/json','HTTP_ACCEPT'=>'application/json','HTTP_IDEMPOTENCY_KEY'=>$key],
@@ -50,7 +51,7 @@ final class RunsTest extends TestCase
         $json = json_decode($response->getContent(), true);
         $codes = [404=>'missing',422=>'invalid',503=>'run_unavailable'];
         if (isset($codes[$status])) {
-            $this->checkError($response, 'runs', 'post', $status, $codes[$status]);
+            $this->checkError($response, 'runs', 'post', $status, $expectedCode ?? $codes[$status]);
         }
         if (in_array($status, [200,202], true)) {
             self::assertSame($json['data']['status_url'], $response->headers->get('Location'));
@@ -69,6 +70,119 @@ final class RunsTest extends TestCase
         self::assertSame('run_unavailable', $this->post(503, 'demo')['code']);
         config(['runs.mode'=>'offline']);
         self::assertNotSame($run['id'], $this->post(202, 'demo')['id']);
+    }
+
+    /** Реальная фиксация ответа, отказ записи после удаления фактов и повтор без генерации. */
+    public function testAnswerRecovery(): void
+    {
+        $brand = DB::scalar("insert into project_brands(project_id,role,domain) values (?,'brand','test.org') returning id",[$this->project]);
+        DB::insert("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary) values (?,?,'Demo','demo',true)",[$this->project,$brand]);
+        $run = $this->post(202)['id'];
+        $id = DB::table('run_requests')->where('run_id',$run)->value('id');
+        $executor = new class extends Offline {
+            public int $calls = 0;
+
+            /** Маркер между сообщениями не должен образовать имя. */
+            public function send(object $input): \App\Providers\Result
+            {
+                $this->calls++;
+                return new \App\Providers\Result(messages:['De','mo https://test.org/a']);
+            }
+        };
+        $job = new ExecuteRequest($id,1);
+        $answer = DB::table('answers')->where('run_request_id',$id);
+        $facts = DB::table('answer_mentions')->where('run_request_id',$id);
+        $parse = fn ($force=false) => \Illuminate\Support\Facades\Artisan::call('answers:parse',['run'=>$run,'--force'=>$force]);
+        $job->handle(new Delivery(),$executor);
+        self::assertNotNull($answer->value('parsed_at'));
+        self::assertSame('test.org',$facts->value('host'));
+        self::assertNull($facts->value('brand_name_id'));
+        $before = $answer->first();
+        self::assertSame(0,$parse());
+        self::assertEquals($before,$answer->first());
+
+        // Ограничение касается только этой строки. Старая версия остаётся читаемой после отката.
+        DB::statement("ALTER TABLE answer_sources ADD CONSTRAINT fail_$id CHECK(run_request_id<>$id) NOT VALID");
+        try {
+            self::assertSame(1,$parse(true));
+            self::assertSame($before->parsed_at,$answer->value('parsed_at'));
+            self::assertSame('parse_failed',$answer->value('parse_error'));
+            self::assertSame(1,$facts->count());
+            self::assertSame(1,DB::table('answer_sources')->where('run_request_id',$id)->count());
+        } finally {
+            DB::statement("ALTER TABLE answer_sources DROP CONSTRAINT fail_$id");
+        }
+        self::assertSame(0,$parse());
+        self::assertNull($answer->value('parse_error'));
+        self::assertSame(1,$facts->count());
+        (clone $answer)->update(['parser_version'=>99]);
+        self::assertSame(1,$parse(true));
+        self::assertSame(99,$answer->value('parser_version'));
+        $job->handle(new Delivery(),$executor);
+        self::assertSame(1,$executor->calls);
+        self::assertSame('succeeded',DB::table('run_attempts')->where('run_request_id',$id)->value('outcome'));
+    }
+
+    /** Первая ошибка парсера не меняет успешную генерацию и не теряет исходный ответ. */
+    public function testFirstParseFailure(): void
+    {
+        $run = $this->post(202)['id'];
+        $id = DB::table('run_requests')->where('run_id',$run)->value('id');
+        $executor = new class extends Offline {
+            /** Без внешнего HTTP. Источник гарантирует вставку в проверяемую таблицу. */
+            public function send(object $input): \App\Providers\Result
+            {
+                return new \App\Providers\Result(messages:['https://test.org/first']);
+            }
+        };
+        DB::statement("ALTER TABLE answer_sources ADD CONSTRAINT fail_$id CHECK(run_request_id<>$id) NOT VALID");
+        try {
+            (new ExecuteRequest($id,1))->handle(new Delivery(),$executor);
+            $row = DB::table('answers')->where('run_request_id',$id)->first();
+            self::assertSame('https://test.org/first',$row->content);
+            self::assertNull($row->parsed_at);
+            self::assertSame('parse_failed',$row->parse_error);
+            self::assertSame('succeeded',DB::table('run_requests')->find($id)->status);
+            self::assertSame(0,DB::table('answer_sources')->where('run_request_id',$id)->count());
+        } finally {
+            DB::statement("ALTER TABLE answer_sources DROP CONSTRAINT fail_$id");
+        }
+        self::assertSame(0,\Illuminate\Support\Facades\Artisan::call('answers:parse',['run'=>$run]));
+        self::assertSame(1,DB::table('answer_sources')->where('run_request_id',$id)->count());
+    }
+
+    /** Даже прямая запись не может связать ответ с чужим проектом или вариантом конкурента. */
+    public function testAnswerIsolation(): void
+    {
+        $other = DB::scalar('insert into projects default values returning id');
+        foreach ([$this->project,$other] as $project) {
+            $brands[$project] = DB::scalar("insert into project_brands(project_id,role,domain)
+                values (?,'brand','same.org') returning id",[$project]);
+        }
+        DB::insert("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary)
+            values (?, ?, 'Same', 'same', true)",[$this->project,$brands[$this->project]]);
+        $rival = DB::scalar("insert into project_brands(project_id,role) values (?,'competitor') returning id",[$this->project]);
+        $variant = DB::scalar("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary)
+            values (?,?,'Demo','demo',true) returning id",[$this->project,$rival]);
+        $run = $this->post(202)['id'];
+        $id = DB::table('run_requests')->where('run_id',$run)->value('id');
+        $url = 'https://same.org/?q='.str_repeat('a',10000);
+        DB::table('answers')->insert(['run_request_id'=>$id,'content'=>$url,'messages'=>json_encode([$url]),
+            'sources'=>'[]','synthetic'=>true]);
+        self::assertSame(0,\Illuminate\Support\Facades\Artisan::call('answers:parse',['run'=>$run]));
+        self::assertSame($url,DB::table('answer_sources')->where('run_request_id',$id)->value('url'));
+        foreach (['answer_sources','answer_mentions'] as $table) {
+            $row = DB::table($table)->where('run_request_id',$id);
+            self::assertSame($brands[$this->project],$row->value('brand_id'));
+            try {
+                (clone $row)->update(['brand_id'=>$brands[$other]]);
+                self::fail('project');
+            } catch (\Illuminate\Database\QueryException $e) {
+                self::assertSame('23503',(string)$e->getCode());
+            }
+        }
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        $row->update(['brand_name_id'=>$variant]);
     }
 
     /** Прямой вызов задания моделирует повторную доставку. */
@@ -232,6 +346,184 @@ final class RunsTest extends TestCase
         (new ExecuteRequest($id,1))->handle(new Delivery(),new Offline());
         self::assertSame(1,$this->post(200)['failed']);
         self::assertFalse(DB::table('run_attempts')->where('run_request_id',$id)->exists());
+    }
+
+    /** Повтор не забирает первый вызов второй строки. HTTP только через fake. */
+    public function testRetryReserve(): void
+    {
+        $this->live(3);
+        $run = $this->post(202);
+        [$a,$b] = DB::table('run_requests')->where('run_id',$run['id'])->where('provider','openai')->pluck('id');
+        Http::fakeSequence()->push([],500)->push([],500)->push([],500);
+        foreach ([[$a,1],[$a,2],[$a,3],[$b,1]] as [$id,$no]) {
+            DB::table('run_requests')->where('id',$id)->update(['not_before'=>now()]);
+            (new ExecuteRequest($id,$no))->handle(new Delivery(),new Offline());
+        }
+        $status = $this->post(200);
+        self::assertSame(2,$status['first_used']);
+        self::assertSame(1,$status['retry_used']);
+        self::assertSame(0,$status['retry_remaining']);
+        self::assertSame(2,DB::table('run_requests')->where('run_id',$run['id'])->where('stop_reason','retry_budget_exhausted')->count());
+        Http::assertSentCount(3);
+    }
+
+    /** Каждый сценарий получает отдельную группу Redis. */
+    private function live(int $limit): void
+    {
+        Http::preventStrayRequests();
+        config(['runs.mode'=>'live','runs.enabled'=>true,'runs.keys.openai'=>'probe-key',
+            'runs.limit'=>$limit,'runs.quotas.openai.group'=>uniqid()]);
+    }
+
+    /** Проверяем свободный ключ, неизменность снимка и ноль без отключения квот. */
+    public function testLiveLimits(): void
+    {
+        $this->live(1);
+        $error = $this->post(422, expectedCode:'live_request_limit_exceeded');
+        $spec = json_decode(file_get_contents(public_path('openapi.json')));
+        $schema = $spec->paths->{'/api/projects/{project}/runs'}->post->responses->{'422'}->content->{'application/json'}->schema;
+        $validator = new Opis\JsonSchema\Validator();
+        self::assertTrue($validator->validate((object)$error,$schema)->isValid());
+        $broken = $error;
+        unset($broken['limit']);
+        self::assertFalse($validator->validate((object)$broken,$schema)->isValid());
+        self::assertSame(['live_request_limit_exceeded',2,1],[$error['code'],$error['required'],$error['limit']]);
+        config(['runs.limit'=>2]);
+        self::assertSame(0,$this->post(202)['retry_remaining']);
+        config(['runs.limit'=>null]);
+        self::assertSame(2,$this->post(200)['live_limit']);
+        self::assertSame('quota_config',$this->post(503,'new',expectedCode:'quota_config')['code']);
+        config(['runs.limit'=>0,'runs.quotas.openai.rpm'=>0]);
+        $this->post(503,'new',expectedCode:'quota_config');
+        config(['runs.quotas.openai.rpm'=>2,'runs.quotas.openai.rpd'=>1]);
+        self::assertNull($this->post(202,'new')['retry_remaining']);
+    }
+
+    /** Проверяем паузу уже выданной пары, независимость заглушки и снятие ручной блокировки. */
+    public function testPause(): void
+    {
+        $this->live(0);
+        $run = $this->post(202);
+        $pairs = DB::table('run_requests')->where('run_id',$run['id']);
+        [$a,$b] = (clone $pairs)->where('provider','openai')->pluck('id');
+        $stub = (clone $pairs)->where('provider','stub')->value('id');
+        Http::fakeSequence()->push([],429,['Retry-After'=>'60'])
+            ->push(file_get_contents(__DIR__.'/fixtures/openai.json'))
+            ->push(['error'=>['code'=>'insufficient_quota']],429);
+        foreach ([$a,$b,$stub] as $id) {
+            (new ExecuteRequest($id,1))->handle(new Delivery(),new Offline());
+        }
+        Http::assertSentCount(1);
+        $status = $this->post(200);
+        self::assertSame(1,$status['succeeded']);
+        self::assertSame(2,collect($status['waits'])->firstWhere('reason','group_pause')['count']);
+        $scope = 'live:openai:'.config('runs.quotas.openai.group');
+        DB::table('quota_groups')->where('scope',$scope)->update(['paused_until'=>now()]);
+        $pairs->update(['not_before'=>now()]);
+        foreach ([[$a,1],[$a,2],[$b,1]] as [$id,$no]) {
+            (new ExecuteRequest($id,$no))->handle(new Delivery(),new Offline());
+        }
+        Http::assertSentCount(3);
+        self::assertSame(12,$this->post(200)['usage']['total']);
+        $next = $this->post(202,'next');
+        self::assertTrue(collect($next['waits'])->firstWhere('reason','billing_quota')['manual']);
+        self::assertSame(0,Illuminate\Support\Facades\Artisan::call('quota:status',['--unlock'=>$scope,'--reason'=>'test']));
+        self::assertSame(4,$this->post(200,'next')['waits'][0]['count']);
+    }
+
+    /** Время сдвигаем только в БД, каждый шаг вызывает настоящий обработчик с fake. */
+    public function testSeries(): void
+    {
+        $this->live(0);
+        $fake = Http::fakeSequence();
+        foreach ([[500,500,500],[500,429,500,200],array_fill(0,8,429)] as $i=>$series) {
+            $run = $this->post(202,"case$i");
+            $id = DB::table('run_requests')->where('run_id',$run['id'])->where('provider','openai')->value('id');
+            foreach ($series as $index=>$code) {
+                $fake->push(file_get_contents(__DIR__.'/fixtures/openai.json'),$code);
+                DB::table('run_requests')->where('id',$id)->update(['not_before'=>now()]);
+                DB::table('quota_groups')->where('scope','live:openai:'.config('runs.quotas.openai.group'))->update(['paused_until'=>now()]);
+                (new ExecuteRequest($id,$index+1))->handle(new Delivery(),new Offline());
+            }
+            $pair = DB::table('run_requests')->find($id);
+            self::assertSame($i===1 ? 'succeeded' : 'failed',$pair->status);
+            self::assertSame(count($series),$pair->attempt_no);
+            self::assertSame(count($series)*12,$this->post(200,"case$i")['usage']['total']);
+        }
+        Http::assertSentCount(15);
+    }
+
+    /** Сбой INSERT после Redis откатывает счётчик. Повторный захват только после lease. */
+    public function testAdmissionRollback(): void
+    {
+        $this->live(2);
+        Http::fake();
+        $run = $this->post(202);
+        $id = DB::table('run_requests')->where('run_id',$run['id'])->where('provider','openai')->value('id');
+        $delivery = new Delivery();
+        $owner = $delivery->reserve($id,1);
+        DB::insert('insert into run_attempts(run_request_id,attempt_no) values (?,1)',[$id]);
+        try {
+            $delivery->begin($id,1,$owner);
+            self::fail();
+        } catch (Illuminate\Database\QueryException $e) {
+            self::assertSame('23505',$e->getCode());
+        }
+        self::assertSame(0,$this->post(200)['first_used']);
+        self::assertSame(1,Illuminate\Support\Facades\Redis::zcard('quota:live:openai:'.config('runs.quotas.openai.group')));
+        Http::assertNothingSent();
+    }
+
+    /** Подменяем только TIME в тексте Lua, выполняем тот же алгоритм на Redis. */
+    public function testExactWindows(): void
+    {
+        $redis = Illuminate\Support\Facades\Redis::connection();
+        $key = uniqid('limits:');
+        $call = function (int $second,int $rpm,int $rpd) use ($redis,$key) {
+            $lua = str_replace("redis.call('TIME')","{".$second.",0}",file_get_contents(resource_path('quota.lua')));
+            return $redis->eval($lua,1,$key,$rpm,$rpd,uniqid());
+        };
+        self::assertSame(0,$call(100000,2,3));
+        self::assertSame(0,$call(100000,2,3));
+        self::assertSame(60000,$call(100000,1,3));
+        self::assertSame(1000,$call(100059,2,3));
+        self::assertSame(0,$call(100060,2,3));
+        self::assertSame(86400000,$call(100060,2,1));
+        self::assertSame(1000,$call(186399,2,3));
+        self::assertSame(0,$call(186400,2,3));
+        self::assertSame(2,$redis->zcard($key));
+        self::assertGreaterThan(86390,$redis->ttl($key));
+    }
+
+    /** После ротации группы старый снимок запрещён. Ошибка ключа блокирует только свою область. */
+    public function testScopeChange(): void
+    {
+        $this->live(2);
+        $run = $this->post(202);
+        [$a,$b] = DB::table('run_requests')->where('run_id',$run['id'])->where('provider','openai')->pluck('id');
+        Http::fakeSequence()->push([],401);
+        (new ExecuteRequest($a,1))->handle(new Delivery(),new Offline());
+        self::assertTrue(collect($this->post(200)['waits'])->firstWhere('reason','authentication')['manual']);
+        config(['runs.quotas.openai.group'=>uniqid()]);
+        (new ExecuteRequest($b,1))->handle(new Delivery(),new Offline());
+        self::assertSame('quota_config',DB::table('run_requests')->find($b)->error_code);
+        Http::assertSentCount(1);
+    }
+
+    /** Потеря процесса после commit не возвращает допуск и не вызывает повтор. */
+    public function testLiveLease(): void
+    {
+        $this->live(2);
+        $run = $this->post(202);
+        $id = DB::table('run_requests')->where('run_id',$run['id'])->where('provider','openai')->value('id');
+        $delivery = new Delivery();
+        $owner = $delivery->reserve($id,1);
+        self::assertNotNull($delivery->begin($id,1,$owner));
+        DB::table('run_requests')->where('id',$id)->update(['lease_until'=>now()]);
+        $delivery->recover();
+        self::assertNull($delivery->reserve($id,1));
+        $status = $this->post(200);
+        self::assertSame([1,1,1,null],[$status['unknown'],$status['first_used'],$status['usage']['incomplete'],$status['usage']['total']]);
     }
 
     protected function tearDown(): void

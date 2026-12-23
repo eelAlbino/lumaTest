@@ -26,8 +26,33 @@ use OpenApi\Attributes as OA;
         new Accepted('@runRepeat', new RunContent(), '@runLocation', 200),
         new Failure(404, '@runMissing', 'missing'),
         new Conflict('@runConflict', ['idempotency_conflict','import_not_ready']),
-        new Failure(422, '@runInvalid', 'invalid', withErrors:true),
-        new Failure(503, '@runUnavailable', 'run_unavailable'),
+        new OA\Response(response:422, description:'@runInvalid',content:new OA\JsonContent(
+            oneOf:[
+                new OA\Schema(type:'object',required:['code','message','errors'],additionalProperties:false,properties:[
+                    new OA\Property(property:'code',type:'string',enum:['invalid']),
+                    new OA\Property(property:'message',type:'string'),
+                    // При единственном лишнем ключе «0» PHP кодирует словарь как массив.
+                    new OA\Property(property:'errors',oneOf:[
+                        new OA\Schema(type:'object',minProperties:1,maxProperties:1,
+                            additionalProperties:new OA\AdditionalProperties(type:'array',minItems:1,maxItems:1,
+                                items:new OA\Items(type:'string'))),
+                        new OA\Schema(type:'array',minItems:1,maxItems:1,
+                            items:new OA\Items(type:'array',minItems:1,maxItems:1,items:new OA\Items(type:'string'))),
+                    ]),
+                ]),
+                new OA\Schema(type:'object',required:['code','message','required','limit'],additionalProperties:false,
+                    properties:[
+                        new OA\Property(property:'code',type:'string',enum:['live_request_limit_exceeded']),
+                        new OA\Property(property:'message',type:'string'),
+                        new OA\Property(property:'required',type:'integer',minimum:1),
+                        new OA\Property(property:'limit',type:'integer',minimum:1),
+                    ],example:'@limitExample'),
+            ],example:'@runInvalidExample')),
+        new OA\Response(response:503, description:'@runUnavailable',content:new OA\JsonContent(
+            type:'object',required:['code','message'],additionalProperties:false,properties:[
+                new OA\Property(property:'code',type:'string',enum:['quota_config','run_unavailable']),
+                new OA\Property(property:'message',type:'string'),
+            ],example:'@runUnavailableExample')),
     ],
 )]
 #[OA\Get(path:'/api/projects/{project}/runs/{run}', operationId:'d269259a8218d612d8fd076064babab2', summary:'@runLink', description:'@runRead', parameters:[

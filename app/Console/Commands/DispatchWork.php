@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Runs\Delivery;
+use App\Runs\ExecuteRequest;
 use App\Imports\ProcessImport;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +16,7 @@ final class DispatchWork extends Command
     protected $signature = 'work:dispatch {--once}';
 
     /** Пауза ограничивает нагрузку и при недоступности зависимостей до миграций. */
-    public function handle(): int
+    public function handle(Delivery $delivery): int
     {
         // Зависший Redis не должен останавливать восстановление на минуту.
         config([
@@ -23,7 +25,9 @@ final class DispatchWork extends Command
         ]);
         do {
             try {
+                $delivery->recover();
                 $this->imports();
+                $this->requests();
                 $delay = 1;
             } catch (Throwable) {
                 $this->error((require resource_path('imports.ru.php'))['dispatch']);
@@ -34,6 +38,28 @@ final class DispatchWork extends Command
             }
             sleep($delay);
         } while (true);
+    }
+
+    /** Целевой запас для импорта — 20 мест. При параллельной выдаче порог мягкий. */
+    private function requests(): void
+    {
+        $limit = min(40, 80 - Queue::size());
+        if ($limit < 1) {
+            return;
+        }
+        $rows = DB::select(<<<'SQL'
+            WITH due AS (
+                SELECT id,next_dispatch_at FROM run_requests WHERE status='pending' AND next_dispatch_at<=now()
+                ORDER BY next_dispatch_at,id LIMIT ? FOR UPDATE SKIP LOCKED
+            ), claimed AS (
+                UPDATE run_requests q SET next_dispatch_at=now()+interval '75 seconds'
+                FROM due WHERE q.id=due.id RETURNING q.id,q.attempt_no,due.next_dispatch_at
+            )
+            SELECT id,attempt_no FROM claimed ORDER BY next_dispatch_at,id
+            SQL, [$limit]);
+        foreach ($rows as $row) {
+            Queue::push(new ExecuteRequest($row->id,$row->attempt_no));
+        }
     }
 
     /** Один SQL в autocommit. Потеря публикации после commit задержит работу на 75 секунд. */

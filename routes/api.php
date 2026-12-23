@@ -18,3 +18,5 @@ foreach (str_split($max) as $index => $digit) {
 $id = '(?:'.implode('|', $patterns).')';
 Route::post('/projects/{project}/imports', [App\Http\ImportController::class, 'store'])->where('project', $id);
 Route::get('/projects/{project}/imports/{import}', [App\Http\ImportController::class, 'show'])->where(['project'=>$id, 'import'=>$id]);
+Route::post('/projects/{project}/runs', [App\Http\RunController::class, 'store'])->where('project', $id);
+Route::get('/projects/{project}/runs/{run}', [App\Http\RunController::class, 'show'])->where(['project'=>$id, 'run'=>$id]);

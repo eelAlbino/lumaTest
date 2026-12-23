@@ -18,7 +18,7 @@ final class ProjectsTest extends TestCase
         $app = require __DIR__.'/../bootstrap/app.php';
         $app->make(ConsoleKernel::class)->bootstrap();
         self::assertSame('luma_test', DB::scalar('select current_database()'));
-        DB::statement('TRUNCATE prompts, prompt_imports, brand_names, project_brands, projects');
+        DB::statement('TRUNCATE answers, run_attempts, run_requests, run_providers, runs, prompts, prompt_imports, brand_names, project_brands, projects');
         $this->http = $app->make(Kernel::class);
         $this->examples = require resource_path('project-examples.php');
     }

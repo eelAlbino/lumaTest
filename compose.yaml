@@ -3,6 +3,9 @@ name: luma028
 x-php: &php
   build: .
   environment:
+    RUN_MODE: ${RUN_MODE-offline}
+    RUN_PROVIDER: ${RUN_PROVIDER-openai}
+    RUN_MODEL: ${RUN_MODEL-offline-v1}
     IMPORT_BATCH: ${IMPORT_BATCH:-500}
     DB_CONNECTION: pgsql
     DB_HOST: db

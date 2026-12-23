@@ -1,6 +1,20 @@
 <?php
 
 return [
+    'runStart'=>'Запустить замер',
+    'runRules'=>'Только готовый импорт. Обе позиции синтетические. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.',
+    'runAccepted'=>'Замер создан. Перейдите по Location.',
+    'runLink'=>'Проверить состояние замера',
+    'runRepeat'=>'Текущий прогресс и исходные настройки. Неопределённые исходы unknown автоматически не повторяются.',
+    'runMissing'=>'Проект, импорт или замер не найден.',
+    'runConflict'=>'Ключ занят другим набором или импорт не готов.',
+    'runInvalid'=>'Неверное поле или заголовок. Путь указан в errors.',
+    'runUnavailable'=>'run_unavailable — проверьте настройки и доступность БД.',
+    'runExample'=>['data'=>[
+        'id'=>73,'project_id'=>42,'import_id'=>15,'status_url'=>'/api/projects/42/runs/73','mode'=>'offline',
+        'providers'=>[['provider'=>'openai','model'=>'offline-v1','synthetic'=>true],['provider'=>'stub','model'=>'stub-v1','synthetic'=>true]],
+        'status'=>'queued','expected'=>6,'pending'=>6,'in_progress'=>0,'succeeded'=>0,'failed'=>0,'unknown'=>0,
+    ]],
     'upload'=>'Загрузить промпты',
     'format'=>'TXT UTF-8 до 100 МиБ, строка до 16 КиБ, LF или CRLF. Пробельные строки пропускаются. Ключ чувствителен к регистру и действует в одном проекте.',
     'accepted'=>'Файл принят. Проверяйте состояние по ссылке.',

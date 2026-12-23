@@ -17,6 +17,7 @@ jobs:
           docker compose exec -T -e DB_DATABASE=luma_test app php artisan migrate:rollback --force
           docker compose exec -T -e DB_DATABASE=luma_test app php artisan migrate --force
           docker compose run --rm -e DB_DATABASE=luma_test -e LOG_CHANNEL=null app php vendor/bin/phpunit tests --do-not-cache-result
+          docker compose exec -T app php tests/report-contract.php
           docker compose exec -T app php tests/projects.php
           docker compose exec -T app php tests/language.php
           docker compose exec -T app php tests/ready.php 200

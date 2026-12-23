@@ -121,9 +121,13 @@ $upload = $spec->paths->$path->post;
 $status = $spec->paths->{$path.'/{import}'}->get;
 $base = 'http://127.0.0.1:8000';
 $key = bin2hex(random_bytes(12));
+$weather = json_decode(file_get_contents(__DIR__.'/fixtures/report/input.json'))->answers->weather->text;
 // Второй импорт нужен для воспроизводимого конфликта замера независимо от скорости worker.
 foreach ([[$key, 202], [$key, 200], [$key, 409], [$key.'-2', 202]] as [$uploadKey, $expectedStatus]) {
-    $text = $expectedStatus === 409 ? 'other' : "a\n\n0\na";
+    $text = $expectedStatus === 409 ? 'other' : "$weather\n\n$weather\n$weather";
+    if ($uploadKey !== $key) {
+        $text = $weather.' '.$request->examples->create->value->brand->name;
+    }
     $context = stream_context_create(['http'=>[
         'method'=>'POST', 'timeout'=>6, 'ignore_errors'=>true,
         'header'=>['Content-Type: multipart/form-data; boundary=example', 'Idempotency-Key: '.$uploadKey],
@@ -199,6 +203,7 @@ foreach ([202,200,409] as $code) {
     $url = "/api/projects/$project/runs/$runId";
     checkHeaders($http_response_header, $code, $start->responses->$code, $url);
     if (!$validator->validate($result,$schema)->isValid()
+        || $result->data->report_url !== "$url/report"
         || $result->data->project_id !== $project || $result->data->id !== $runId || $result->data->status_url !== $url || $result->data->import_id !== $id) {
         throw new LogicException($messages['body']);
     }
@@ -217,5 +222,47 @@ do {
     }
 } while (in_array($r->status,['queued','running'],true));
 if ($r->status !== 'completed' || $r->succeeded !== 6) {
+    throw new LogicException($messages['body']);
+}
+
+// Проверяем настоящий HTTP после фиксации разбора, которая следует за succeeded.
+$report = $spec->paths->{$path.'/{run}/report'}->get;
+$schema = $report->responses->{200}->content->{'application/json'}->schema;
+schemaTypes($schema);
+foreach ([[$runId,3,0], [null,1,1]] as [$target,$count,$hits]) {
+    $deadline = hrtime(true)+25_000_000_000;
+    if (!$target) {
+        // Второй импорт может ещё обрабатываться.
+        do {
+            $source = json_decode(file_get_contents("$base/api/projects/$project/imports/$otherId"));
+            if (hrtime(true)>$deadline) {
+                throw new LogicException($messages['body']);
+            }
+            usleep(100000);
+        } while ($source->data->status !== 'ready');
+        $context = stream_context_create(['http'=>[
+            'method'=>'POST','timeout'=>6,'header'=>['Content-Type: application/json','Accept: application/json','Idempotency-Key: '.$key.'-2'],
+            'content'=>json_encode(['import_id'=>$otherId]),
+        ]]);
+        $target = json_decode(file_get_contents("$base/api/projects/$project/runs",false,$context))->data->id;
+    }
+    do {
+        usleep(100000);
+        $result = json_decode(file_get_contents("$base/api/projects/$project/runs/$target/report"));
+        checkHeaders($http_response_header,200,$report->responses->{200});
+        if (!$validator->validate($result,$schema)->isValid() || hrtime(true)>$deadline) {
+            throw new LogicException($messages['body']);
+        }
+    } while ($result->data->summary->is_partial);
+    $primary = $result->data->providers[0];
+    if ($primary->analyzed !== $count || $primary->brand_hits !== $hits || $primary->visibility !== $hits) {
+        throw new LogicException($messages['body']);
+    }
+}
+
+$context = stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>6]]);
+$missing = json_decode(file_get_contents("$base/api/projects/$project/runs/".PHP_INT_MAX.'/report',false,$context));
+checkHeaders($http_response_header,404,$report->responses->{404});
+if (!$validator->validate($missing,$report->responses->{404}->content->{'application/json'}->schema)->isValid()) {
     throw new LogicException($messages['body']);
 }

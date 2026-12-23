@@ -12,6 +12,7 @@ final class RunContent extends OA\JsonContent
     {
         $fields = [
             new OA\Property(property:'mode', type:'string', enum:['offline','live']),
+            new OA\Property(property:'report_url', type:'string'),
             new OA\Property(property:'status_url', type:'string'),
             new OA\Property(property:'status', type:'string', enum:['queued','running','completed','completed_with_errors']),
             new OA\Property(property:'providers', type:'array', minItems:2, maxItems:2,

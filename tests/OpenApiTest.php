@@ -17,6 +17,7 @@ final class OpenApiTest extends TestCase
             '/api/projects/{project}/imports'=>['post'=>[200,202,404,409,413,422,503]],
             '/api/projects/{project}/imports/{import}'=>['get'=>[200,404]],
             '/api/projects/{project}/runs'=>['post'=>[200,202,404,409,422,503]],
+            '/api/projects/{project}/runs/{run}/report'=>['get'=>[200,404]],
             '/api/projects/{project}/runs/{run}'=>['get'=>[200,404]],
         ] as $path => $methods) {
             foreach ($methods as $method => $statuses) {

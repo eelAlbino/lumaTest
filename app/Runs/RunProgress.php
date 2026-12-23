@@ -47,17 +47,25 @@ final class RunProgress
         if (!$row) {
             return null;
         }
-        $row->status = match (true) {
-            !$row->started => 'queued',
-            $row->pending + $row->in_progress > 0 => 'running',
-            $row->succeeded === $row->expected => 'completed',
-            default => 'completed_with_errors',
-        };
+        $row->status = self::status($row,$row->started);
+        $row->report_url = "/api/projects/$project/runs/$id/report";
+
         unset($row->started);
         $row->waits = json_decode($row->waits,true,flags:JSON_THROW_ON_ERROR);
         $row->usage = json_decode($row->usage,true,flags:JSON_THROW_ON_ERROR);
         $row->providers = json_decode($row->providers, true, flags: JSON_THROW_ON_ERROR);
         $row->status_url = "/api/projects/$project/runs/$id";
         return (array) $row;
+    }
+
+    /** Общий статус исполнения не зависит от полноты разбора. */
+    public static function status(object $row, bool $started): string
+    {
+        return match (true) {
+            !$started => 'queued',
+            $row->pending + $row->in_progress > 0 => 'running',
+            $row->succeeded === $row->expected => 'completed',
+            default => 'completed_with_errors',
+        };
     }
 }

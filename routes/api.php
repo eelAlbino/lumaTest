@@ -20,3 +20,4 @@ Route::post('/projects/{project}/imports', [App\Http\ImportController::class, 's
 Route::get('/projects/{project}/imports/{import}', [App\Http\ImportController::class, 'show'])->where(['project'=>$id, 'import'=>$id]);
 Route::post('/projects/{project}/runs', [App\Http\RunController::class, 'store'])->where('project', $id);
 Route::get('/projects/{project}/runs/{run}', [App\Http\RunController::class, 'show'])->where(['project'=>$id, 'run'=>$id]);
+Route::get('/projects/{project}/runs/{run}/report', [App\Http\RunController::class, 'report'])->where(['project'=>$id, 'run'=>$id]);

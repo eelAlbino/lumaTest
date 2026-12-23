@@ -38,10 +38,15 @@ x-php: &php
   entrypoint: [php, tools/start.php]
   volumes: [key:/run/luma, imports:/imports]
   depends_on:
-    db: {condition: service_healthy}
-    redis: {condition: service_healthy}
+    init: {condition: service_completed_successfully}
 
 services:
+  init:
+    <<: *php
+    command: php artisan demo:init
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
   schema:
     profiles: [tools]
     build: .

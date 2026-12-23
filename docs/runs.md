@@ -40,7 +40,6 @@ WHERE q.run_id=1 ORDER BY q.id;
 ~~~sh
 export COMPOSE_PROJECT_NAME=luma-run-lab
 docker compose up -d --build --wait app
-docker compose exec -T app php artisan migrate --force
 lab() { docker compose exec -T -e RUN_LAB=isolated -e STOP_AT="${STOP_AT:-}" app php tests/run-lab.php "$@"; }
 once() { docker compose exec -T app php artisan work:dispatch --once; }
 lab race

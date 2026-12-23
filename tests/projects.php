@@ -1,0 +1,73 @@
+<?php
+
+use Opis\JsonSchema\Validator;
+
+require __DIR__.'/../vendor/autoload.php';
+
+// Сквозная проверка в app создаёт один проект. БД не очищаем.
+$messages = require __DIR__.'/../resources/diagnostics.ru.php';
+$spec = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'), flags: JSON_THROW_ON_ERROR);
+$post = $spec->paths->{'/api/projects'}->post;
+$request = $post->requestBody->content->{'application/json'};
+$validator = new Validator();
+$validator->parser()->setOption('allowFormats', false);
+
+/** Переводим nullable OpenAPI 3.0 в эквивалент JSON Schema только для проверки. */
+function schemaTypes(object $schema): void
+{
+    if ($schema->nullable ?? false) {
+        $schema->type = [$schema->type, 'null'];
+    }
+    foreach ($schema as $value) {
+        if (is_object($value)) {
+            schemaTypes($value);
+        }
+    }
+}
+
+schemaTypes($request->schema);
+foreach (['create' => 201, 'collision' => 422] as $example => $status) {
+    $input = $request->examples->$example->value;
+    if (!$validator->validate($input, $request->schema)->isValid()) {
+        throw new LogicException(sprintf($messages['schema'], $status, 'request'));
+    }
+    $context = stream_context_create(['http' => [
+        'method' => 'POST', 'timeout' => 6, 'ignore_errors' => true,
+        'header' => ['Content-Type: application/json', 'Accept: application/json'],
+        'content' => json_encode($input, JSON_THROW_ON_ERROR),
+    ]]);
+    $body = file_get_contents('http://127.0.0.1:8000/api/projects', false, $context);
+    echo $http_response_header[0], PHP_EOL;
+    if (!str_contains($http_response_header[0], " $status ")) {
+        throw new LogicException(sprintf($messages['status'], $status, $http_response_header[0]));
+    }
+    if (!preg_grep('~^Content-Type: application/json(?:;|$)~i', $http_response_header)) {
+        throw new LogicException($messages['header']);
+    }
+
+    $actual = json_decode($body, flags: JSON_THROW_ON_ERROR);
+    $response = $post->responses->$status->content->{'application/json'};
+    schemaTypes($response->schema);
+    if (!$validator->validate($actual, $response->schema)->isValid()) {
+        throw new LogicException(sprintf($messages['schema'], $status, 'response'));
+    }
+    $expected = $response->example;
+    if ($status === 201) {
+        $expected->data->id = $actual->data->id;
+        $expected->data->brand->id = $actual->data->brand->id;
+        foreach ($expected->data->competitors as $i => $item) {
+            $item->id = $actual->data->competitors[$i]->id;
+        }
+        // Контроль чувствительности проверки к несовместимой схеме и границам bigint.
+        $id = $response->schema->properties->data->properties->id;
+        $incompatible = json_decode(json_encode($response->schema));
+        $incompatible->properties->data->properties->id->type = 'string';
+        if ($id->maximum !== PHP_INT_MAX || $id->minimum !== 1
+            || $validator->validate($actual, $incompatible)->isValid()) {
+            throw new LogicException(sprintf($messages['schema'], $status, 'id'));
+        }
+    }
+    if (json_encode($actual) !== json_encode($expected)) {
+        throw new LogicException($messages['body']);
+    }
+}

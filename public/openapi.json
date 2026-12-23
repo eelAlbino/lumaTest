@@ -5,6 +5,332 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/projects": {
+            "post": {
+                "summary": "Создать проект",
+                "description": "Каждый POST создаёт новый проект. Передайте от 0 до 50 конкурентов и до 20 алиасов на участника. Имена и алиасы уникальны в проекте без учёта регистра после NFC и очистки пробелов. Домены также уникальны. Конфликт отмечается на втором поле, сначала проверяется бренд. ID — положительные целые до 9223372036854775807.",
+                "operationId": "f662bdd735ad7f6fdff783466f298bb3",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "brand",
+                                    "competitors"
+                                ],
+                                "properties": {
+                                    "brand": {
+                                        "required": [
+                                            "name",
+                                            "domain"
+                                        ],
+                                        "properties": {
+                                            "name": {
+                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "domain": {
+                                                "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                "type": "string",
+                                                "nullable": false,
+                                                "minLength": 1
+                                            },
+                                            "aliases": {
+                                                "type": "array",
+                                                "items": {
+                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                },
+                                                "maxItems": 20
+                                            }
+                                        },
+                                        "type": "object",
+                                        "additionalProperties": false
+                                    },
+                                    "competitors": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "name"
+                                            ],
+                                            "properties": {
+                                                "name": {
+                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                },
+                                                "domain": {
+                                                    "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                    "type": "string",
+                                                    "nullable": true,
+                                                    "minLength": 1
+                                                },
+                                                "aliases": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                    },
+                                                    "maxItems": 20
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        },
+                                        "maxItems": 50,
+                                        "minItems": 0
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            },
+                            "examples": {
+                                "create": {
+                                    "summary": "Создание проекта",
+                                    "value": {
+                                        "brand": {
+                                            "name": "Северный Ветер",
+                                            "domain": "www.Sever-Veter.ru.",
+                                            "aliases": [
+                                                "Сев. Ветер",
+                                                "СеверныйВетер"
+                                            ]
+                                        },
+                                        "competitors": [
+                                            {
+                                                "name": "Южный Ветер",
+                                                "domain": "yug.example"
+                                            },
+                                            {
+                                                "name": "Штиль"
+                                            }
+                                        ]
+                                    }
+                                },
+                                "collision": {
+                                    "summary": "Алиас занят брендом",
+                                    "value": {
+                                        "brand": {
+                                            "name": "Северный Ветер",
+                                            "domain": "www.Sever-Veter.ru.",
+                                            "aliases": [
+                                                "Сев. Ветер",
+                                                "СеверныйВетер"
+                                            ]
+                                        },
+                                        "competitors": [
+                                            {
+                                                "name": "Южный Ветер",
+                                                "domain": "yug.example",
+                                                "aliases": [
+                                                    "сев.  ветер"
+                                                ]
+                                            },
+                                            {
+                                                "name": "Штиль"
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Проект создан. Сохраните data.id для импорта.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "brand",
+                                                "competitors"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "brand": {
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "domain",
+                                                        "aliases"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer",
+                                                            "format": "int64",
+                                                            "maximum": 9223372036854775807,
+                                                            "minimum": 1
+                                                        },
+                                                        "name": {
+                                                            "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                            "type": "string",
+                                                            "maxLength": 150,
+                                                            "minLength": 1
+                                                        },
+                                                        "domain": {
+                                                            "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                            "type": "string",
+                                                            "nullable": false,
+                                                            "maxLength": 253,
+                                                            "minLength": 1
+                                                        },
+                                                        "aliases": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                                "type": "string",
+                                                                "maxLength": 150,
+                                                                "minLength": 1
+                                                            },
+                                                            "maxItems": 20
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
+                                                },
+                                                "competitors": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "domain",
+                                                            "aliases"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "format": "int64",
+                                                                "maximum": 9223372036854775807,
+                                                                "minimum": 1
+                                                            },
+                                                            "name": {
+                                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                                "type": "string",
+                                                                "maxLength": 150,
+                                                                "minLength": 1
+                                                            },
+                                                            "domain": {
+                                                                "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                                "type": "string",
+                                                                "nullable": true,
+                                                                "maxLength": 253,
+                                                                "minLength": 1
+                                                            },
+                                                            "aliases": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                                    "type": "string",
+                                                                    "maxLength": 150,
+                                                                    "minLength": 1
+                                                                },
+                                                                "maxItems": 20
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 50,
+                                                    "minItems": 0
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 42,
+                                        "brand": {
+                                            "id": 101,
+                                            "name": "Северный Ветер",
+                                            "domain": "sever-veter.ru",
+                                            "aliases": [
+                                                "Сев. Ветер",
+                                                "СеверныйВетер"
+                                            ]
+                                        },
+                                        "competitors": [
+                                            {
+                                                "id": 102,
+                                                "name": "Южный Ветер",
+                                                "domain": "yug.example",
+                                                "aliases": []
+                                            },
+                                            {
+                                                "id": 103,
+                                                "name": "Штиль",
+                                                "domain": null,
+                                                "aliases": []
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Проект не создан. Ключ ошибки указывает путь к полю.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "minProperties": 1,
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "minItems": 1
+                                            }
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "message": "Проверьте данные проекта.",
+                                    "errors": {
+                                        "competitors.0.aliases.0": [
+                                            "Этот вариант уже используется основным брендом."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/ready": {
             "get": {
                 "summary": "Проверить готовность API",

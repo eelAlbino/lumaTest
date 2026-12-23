@@ -2,7 +2,7 @@
 
 // Проверяем токены исходников без зависимостей, каталогов переводов и данных.
 $files = ['artisan'];
-foreach (['app', 'bootstrap', 'public', 'routes', 'tests', 'tools', 'config'] as $dir) {
+foreach (['app', 'bootstrap', 'public', 'routes', 'tests', 'tools', 'config', 'database'] as $dir) {
     if (!is_dir($dir)) {
         continue;
     }

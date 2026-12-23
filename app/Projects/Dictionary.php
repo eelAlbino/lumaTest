@@ -7,18 +7,35 @@ use Normalizer;
 /** Единые правила сравнения для словаря. null означает недопустимое значение. */
 final class Dictionary
 {
+    /** NFC и пробелы без ограничения длины. В ответе перенос отделяет контексты. */
+    public static function normalize(string $text, bool $lines = false): string
+    {
+        $value = preg_replace($lines ? '/[^\S\r\n]+/u' : '/\s+/u', ' ', $text);
+        if ($value === null || ($result = Normalizer::normalize($value)) === false) {
+            throw new \RuntimeException(preg_last_error_msg());
+        }
+
+        return trim($result, ' ');
+    }
+
+    /** Ключ сравнения уже нормализованного текста. */
+    public static function key(string $text): string
+    {
+        return Normalizer::normalize(mb_strtolower($text));
+    }
+
     /** @return array{display_name:string,name_key:string}|null Регистр сохраняется только для отображения. */
     public static function name(mixed $value): ?array
     {
         if (!is_string($value) || str_contains($value, "\0")) {
             return null;
         }
-        $display = Normalizer::normalize(trim(preg_replace('/\s+/u', ' ', $value), ' '));
-        if ($display === false || $display === '' || mb_strlen($display) > 150) {
+        $display = self::normalize($value);
+        if ($display === '' || mb_strlen($display) > 150) {
             return null;
         }
 
-        return ['display_name' => $display, 'name_key' => Normalizer::normalize(mb_strtolower($display))];
+        return ['display_name' => $display, 'name_key' => self::key($display)];
     }
 
     /** Проверяем после IDNA, поскольку Unicode может скрывать точки и цифры адреса. DNS не нужен. */

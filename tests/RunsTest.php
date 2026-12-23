@@ -72,6 +72,119 @@ final class RunsTest extends TestCase
         self::assertNotSame($run['id'], $this->post(202, 'demo')['id']);
     }
 
+    /** Реальная фиксация ответа, отказ записи после удаления фактов и повтор без генерации. */
+    public function testAnswerRecovery(): void
+    {
+        $brand = DB::scalar("insert into project_brands(project_id,role,domain) values (?,'brand','test.org') returning id",[$this->project]);
+        DB::insert("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary) values (?,?,'Demo','demo',true)",[$this->project,$brand]);
+        $run = $this->post(202)['id'];
+        $id = DB::table('run_requests')->where('run_id',$run)->value('id');
+        $executor = new class extends Offline {
+            public int $calls = 0;
+
+            /** Маркер между сообщениями не должен образовать имя. */
+            public function send(object $input): \App\Providers\Result
+            {
+                $this->calls++;
+                return new \App\Providers\Result(messages:['De','mo https://test.org/a']);
+            }
+        };
+        $job = new ExecuteRequest($id,1);
+        $answer = DB::table('answers')->where('run_request_id',$id);
+        $facts = DB::table('answer_mentions')->where('run_request_id',$id);
+        $parse = fn ($force=false) => \Illuminate\Support\Facades\Artisan::call('answers:parse',['run'=>$run,'--force'=>$force]);
+        $job->handle(new Delivery(),$executor);
+        self::assertNotNull($answer->value('parsed_at'));
+        self::assertSame('test.org',$facts->value('host'));
+        self::assertNull($facts->value('brand_name_id'));
+        $before = $answer->first();
+        self::assertSame(0,$parse());
+        self::assertEquals($before,$answer->first());
+
+        // Ограничение касается только этой строки. Старая версия остаётся читаемой после отката.
+        DB::statement("ALTER TABLE answer_sources ADD CONSTRAINT fail_$id CHECK(run_request_id<>$id) NOT VALID");
+        try {
+            self::assertSame(1,$parse(true));
+            self::assertSame($before->parsed_at,$answer->value('parsed_at'));
+            self::assertSame('parse_failed',$answer->value('parse_error'));
+            self::assertSame(1,$facts->count());
+            self::assertSame(1,DB::table('answer_sources')->where('run_request_id',$id)->count());
+        } finally {
+            DB::statement("ALTER TABLE answer_sources DROP CONSTRAINT fail_$id");
+        }
+        self::assertSame(0,$parse());
+        self::assertNull($answer->value('parse_error'));
+        self::assertSame(1,$facts->count());
+        (clone $answer)->update(['parser_version'=>99]);
+        self::assertSame(1,$parse(true));
+        self::assertSame(99,$answer->value('parser_version'));
+        $job->handle(new Delivery(),$executor);
+        self::assertSame(1,$executor->calls);
+        self::assertSame('succeeded',DB::table('run_attempts')->where('run_request_id',$id)->value('outcome'));
+    }
+
+    /** Первая ошибка парсера не меняет успешную генерацию и не теряет исходный ответ. */
+    public function testFirstParseFailure(): void
+    {
+        $run = $this->post(202)['id'];
+        $id = DB::table('run_requests')->where('run_id',$run)->value('id');
+        $executor = new class extends Offline {
+            /** Без внешнего HTTP. Источник гарантирует вставку в проверяемую таблицу. */
+            public function send(object $input): \App\Providers\Result
+            {
+                return new \App\Providers\Result(messages:['https://test.org/first']);
+            }
+        };
+        DB::statement("ALTER TABLE answer_sources ADD CONSTRAINT fail_$id CHECK(run_request_id<>$id) NOT VALID");
+        try {
+            (new ExecuteRequest($id,1))->handle(new Delivery(),$executor);
+            $row = DB::table('answers')->where('run_request_id',$id)->first();
+            self::assertSame('https://test.org/first',$row->content);
+            self::assertNull($row->parsed_at);
+            self::assertSame('parse_failed',$row->parse_error);
+            self::assertSame('succeeded',DB::table('run_requests')->find($id)->status);
+            self::assertSame(0,DB::table('answer_sources')->where('run_request_id',$id)->count());
+        } finally {
+            DB::statement("ALTER TABLE answer_sources DROP CONSTRAINT fail_$id");
+        }
+        self::assertSame(0,\Illuminate\Support\Facades\Artisan::call('answers:parse',['run'=>$run]));
+        self::assertSame(1,DB::table('answer_sources')->where('run_request_id',$id)->count());
+    }
+
+    /** Даже прямая запись не может связать ответ с чужим проектом или вариантом конкурента. */
+    public function testAnswerIsolation(): void
+    {
+        $other = DB::scalar('insert into projects default values returning id');
+        foreach ([$this->project,$other] as $project) {
+            $brands[$project] = DB::scalar("insert into project_brands(project_id,role,domain)
+                values (?,'brand','same.org') returning id",[$project]);
+        }
+        DB::insert("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary)
+            values (?, ?, 'Same', 'same', true)",[$this->project,$brands[$this->project]]);
+        $rival = DB::scalar("insert into project_brands(project_id,role) values (?,'competitor') returning id",[$this->project]);
+        $variant = DB::scalar("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary)
+            values (?,?,'Demo','demo',true) returning id",[$this->project,$rival]);
+        $run = $this->post(202)['id'];
+        $id = DB::table('run_requests')->where('run_id',$run)->value('id');
+        $url = 'https://same.org/?q='.str_repeat('a',10000);
+        DB::table('answers')->insert(['run_request_id'=>$id,'content'=>$url,'messages'=>json_encode([$url]),
+            'sources'=>'[]','synthetic'=>true]);
+        self::assertSame(0,\Illuminate\Support\Facades\Artisan::call('answers:parse',['run'=>$run]));
+        self::assertSame($url,DB::table('answer_sources')->where('run_request_id',$id)->value('url'));
+        foreach (['answer_sources','answer_mentions'] as $table) {
+            $row = DB::table($table)->where('run_request_id',$id);
+            self::assertSame($brands[$this->project],$row->value('brand_id'));
+            try {
+                (clone $row)->update(['brand_id'=>$brands[$other]]);
+                self::fail('project');
+            } catch (\Illuminate\Database\QueryException $e) {
+                self::assertSame('23503',(string)$e->getCode());
+            }
+        }
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        $row->update(['brand_name_id'=>$variant]);
+    }
+
     /** Прямой вызов задания моделирует повторную доставку. */
     public function testDuplicate(): void
     {

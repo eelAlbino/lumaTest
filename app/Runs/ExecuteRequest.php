@@ -41,5 +41,8 @@ final class ExecuteRequest implements ShouldQueue
             // QueryException может включать текст ответа в параметры SQL.
             throw new \RuntimeException((require resource_path('runs.ru.php'))['save_failed']);
         }
+        if ($result->error === null) {
+            app(\App\Parser\ParseAnswer::class)->afterCommit($this->id);
+        }
     }
 }

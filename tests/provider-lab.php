@@ -46,6 +46,11 @@ Http::fake(function ($request) use ($argv) {
     $model = $open ? $request['model'] : basename($request->url());
     $tokens = $open ? $request['max_output_tokens'] : $request['generationConfig']['maxOutputTokens'];
     DB::table('provider_calls')->insert(['provider'=>$name,'pid'=>getmypid(),'model'=>$model,'tokens'=>$tokens]);
+    if (in_array($argv[3] ?? null, ['weather','mixed','crash'], true)) {
+        $data = json_decode(file_get_contents(__DIR__.'/Parser/wire.json'), true, flags: JSON_THROW_ON_ERROR);
+        return Http::response(['status'=>'completed', 'output'=>[['type'=>'message', 'role'=>'assistant',
+            'content'=>[['type'=>'output_text', 'text'=>$data[$argv[3]], 'annotations'=>$data['links']]]]]]);
+    }
     usleep(100000);
     if (($argv[3] ?? null)==='partial' && !$open && $text==='probe-prompt3') {
         return Http::response(['error'=>['message'=>'probe-key']],429,['Retry-After'=>'2']);
@@ -64,6 +69,10 @@ if ($queue && $mode==='blocked') {
     });
 }
 if ($queue) {
+    if (($argv[3] ?? null) === 'crash') {
+        // Завершаем отдельный процесс строго после фиксации ответа.
+        $app->bind(\App\Parser\ParseAnswer::class, static fn () => exit(77));
+    }
     exit(Artisan::call('queue:work',['--queue'=>$queue,'--stop-when-empty'=>true,'--tries'=>1,'--timeout'=>45]));
 }
 
@@ -84,6 +93,11 @@ $post = function ($key,$status) use ($app,$project,$import) {
     checkLab($response->getStatusCode()===$status);
     return json_decode($response->getContent())->data->id;
 };
+
+if ($mode === 'parser') {
+    require __DIR__.'/Parser/lab.php';
+    exit;
+}
 
 foreach (['openai','gemini','partial','offline','blocked'] as $case) {
     $live = $case!=='offline';

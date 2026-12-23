@@ -737,6 +737,614 @@
                     }
                 }
             }
+        },
+        "/api/projects/{project}/runs": {
+            "post": {
+                "summary": "Запустить замер",
+                "description": "Только готовый импорт. Обе позиции синтетические. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.",
+                "operationId": "673492c7605ba246cea66005e0ad0d16",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._-]{1,128}$"
+                        },
+                        "example": "demo-01"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "import_id"
+                                ],
+                                "properties": {
+                                    "import_id": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "example": 1,
+                                        "maximum": 9223372036854775807,
+                                        "minimum": 1
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Замер создан. Перейдите по Location.",
+                        "headers": {
+                            "Location": {
+                                "description": "Проверить состояние замера",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "mode",
+                                                "status_url",
+                                                "status",
+                                                "providers",
+                                                "id",
+                                                "project_id",
+                                                "import_id",
+                                                "expected",
+                                                "pending",
+                                                "in_progress",
+                                                "succeeded",
+                                                "failed",
+                                                "unknown"
+                                            ],
+                                            "properties": {
+                                                "mode": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "offline"
+                                                    ]
+                                                },
+                                                "status_url": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "queued",
+                                                        "running",
+                                                        "completed",
+                                                        "completed_with_errors"
+                                                    ]
+                                                },
+                                                "providers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "provider",
+                                                            "model",
+                                                            "synthetic"
+                                                        ],
+                                                        "properties": {
+                                                            "provider": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "openai",
+                                                                    "gemini",
+                                                                    "stub"
+                                                                ]
+                                                            },
+                                                            "model": {
+                                                                "type": "string"
+                                                            },
+                                                            "synthetic": {
+                                                                "type": "boolean",
+                                                                "enum": [
+                                                                    true
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 2,
+                                                    "minItems": 2
+                                                },
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "import_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "expected": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "pending": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "in_progress": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "succeeded": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "failed": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "unknown": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 73,
+                                        "project_id": 42,
+                                        "import_id": 15,
+                                        "status_url": "/api/projects/42/runs/73",
+                                        "mode": "offline",
+                                        "providers": [
+                                            {
+                                                "provider": "openai",
+                                                "model": "offline-v1",
+                                                "synthetic": true
+                                            },
+                                            {
+                                                "provider": "stub",
+                                                "model": "stub-v1",
+                                                "synthetic": true
+                                            }
+                                        ],
+                                        "status": "queued",
+                                        "expected": 6,
+                                        "pending": 6,
+                                        "in_progress": 0,
+                                        "succeeded": 0,
+                                        "failed": 0,
+                                        "unknown": 0
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "Текущий прогресс и исходные настройки. Неопределённые исходы unknown автоматически не повторяются.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "mode",
+                                                "status_url",
+                                                "status",
+                                                "providers",
+                                                "id",
+                                                "project_id",
+                                                "import_id",
+                                                "expected",
+                                                "pending",
+                                                "in_progress",
+                                                "succeeded",
+                                                "failed",
+                                                "unknown"
+                                            ],
+                                            "properties": {
+                                                "mode": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "offline"
+                                                    ]
+                                                },
+                                                "status_url": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "queued",
+                                                        "running",
+                                                        "completed",
+                                                        "completed_with_errors"
+                                                    ]
+                                                },
+                                                "providers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "provider",
+                                                            "model",
+                                                            "synthetic"
+                                                        ],
+                                                        "properties": {
+                                                            "provider": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "openai",
+                                                                    "gemini",
+                                                                    "stub"
+                                                                ]
+                                                            },
+                                                            "model": {
+                                                                "type": "string"
+                                                            },
+                                                            "synthetic": {
+                                                                "type": "boolean",
+                                                                "enum": [
+                                                                    true
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 2,
+                                                    "minItems": 2
+                                                },
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "import_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "expected": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "pending": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "in_progress": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "succeeded": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "failed": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "unknown": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 73,
+                                        "project_id": 42,
+                                        "import_id": 15,
+                                        "status_url": "/api/projects/42/runs/73",
+                                        "mode": "offline",
+                                        "providers": [
+                                            {
+                                                "provider": "openai",
+                                                "model": "offline-v1",
+                                                "synthetic": true
+                                            },
+                                            {
+                                                "provider": "stub",
+                                                "model": "stub-v1",
+                                                "synthetic": true
+                                            }
+                                        ],
+                                        "status": "queued",
+                                        "expected": 6,
+                                        "pending": 6,
+                                        "in_progress": 0,
+                                        "succeeded": 0,
+                                        "failed": 0,
+                                        "unknown": 0
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Проект, импорт или замер не найден."
+                    },
+                    "409": {
+                        "description": "Ключ занят другим набором или импорт не готов.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "idempotency_conflict",
+                                                "import_not_ready"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Неверное поле или заголовок. Путь указан в errors."
+                    },
+                    "503": {
+                        "description": "run_unavailable — проверьте настройки и доступность БД."
+                    }
+                }
+            }
+        },
+        "/api/projects/{project}/runs/{run}": {
+            "get": {
+                "summary": "Проверить состояние замера",
+                "description": "Не раскрываем наличие замера в другом проекте.",
+                "operationId": "d269259a8218d612d8fd076064babab2",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "run",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Текущий прогресс и исходные настройки. Неопределённые исходы unknown автоматически не повторяются.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "mode",
+                                                "status_url",
+                                                "status",
+                                                "providers",
+                                                "id",
+                                                "project_id",
+                                                "import_id",
+                                                "expected",
+                                                "pending",
+                                                "in_progress",
+                                                "succeeded",
+                                                "failed",
+                                                "unknown"
+                                            ],
+                                            "properties": {
+                                                "mode": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "offline"
+                                                    ]
+                                                },
+                                                "status_url": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "queued",
+                                                        "running",
+                                                        "completed",
+                                                        "completed_with_errors"
+                                                    ]
+                                                },
+                                                "providers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "provider",
+                                                            "model",
+                                                            "synthetic"
+                                                        ],
+                                                        "properties": {
+                                                            "provider": {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "openai",
+                                                                    "gemini",
+                                                                    "stub"
+                                                                ]
+                                                            },
+                                                            "model": {
+                                                                "type": "string"
+                                                            },
+                                                            "synthetic": {
+                                                                "type": "boolean",
+                                                                "enum": [
+                                                                    true
+                                                                ]
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 2,
+                                                    "minItems": 2
+                                                },
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "import_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "expected": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "pending": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "in_progress": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "succeeded": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "failed": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "unknown": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 73,
+                                        "project_id": 42,
+                                        "import_id": 15,
+                                        "status_url": "/api/projects/42/runs/73",
+                                        "mode": "offline",
+                                        "providers": [
+                                            {
+                                                "provider": "openai",
+                                                "model": "offline-v1",
+                                                "synthetic": true
+                                            },
+                                            {
+                                                "provider": "stub",
+                                                "model": "stub-v1",
+                                                "synthetic": true
+                                            }
+                                        ],
+                                        "status": "queued",
+                                        "expected": 6,
+                                        "pending": 6,
+                                        "in_progress": 0,
+                                        "succeeded": 0,
+                                        "failed": 0,
+                                        "unknown": 0
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Проект, импорт или замер не найден."
+                    }
+                }
+            }
         }
     }
 }

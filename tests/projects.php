@@ -118,3 +118,41 @@ $expected->data->project_id = $project;
 if ($actual != $expected) {
     throw new LogicException($messages['body']);
 }
+
+// Один и тот же ключ допустим для импорта и запуска. Проверяем реальные ответы по OpenAPI.
+$path = '/api/projects/{project}/runs';
+$start = $spec->paths->$path->post;
+$read = $spec->paths->{$path.'/{run}'}->get;
+$body = (object) ['import_id'=>$id];
+if (!$validator->validate($body, $start->requestBody->content->{'application/json'}->schema)->isValid()) {
+    throw new LogicException($messages['body']);
+}
+foreach ([202,200] as $code) {
+    $context = stream_context_create(['http'=>[
+        'method'=>'POST', 'timeout'=>6, 'ignore_errors'=>true,
+        'header'=>['Content-Type: application/json','Accept: application/json','Idempotency-Key: '.$key],
+        'content'=>json_encode($body),
+    ]]);
+    $result = json_decode(file_get_contents("$base/api/projects/$project/runs", false, $context), flags: JSON_THROW_ON_ERROR);
+    $schema = $start->responses->$code->content->{'application/json'}->schema;
+    $runId ??= $result->data->id;
+    $url = "/api/projects/$project/runs/$runId";
+    if (!str_contains($http_response_header[0], " $code ") || !$validator->validate($result,$schema)->isValid()
+        || $result->data->id !== $runId || $result->data->status_url !== $url || $result->data->import_id !== $id) {
+        throw new LogicException($messages['body']);
+    }
+}
+$deadline = hrtime(true) + 20_000_000_000;
+$schema = $read->responses->{'200'}->content->{'application/json'}->schema;
+do {
+    usleep(100000);
+    $result = json_decode(file_get_contents($base.$url), flags: JSON_THROW_ON_ERROR);
+    $r = $result->data;
+    if (!$validator->validate($result,$schema)->isValid() || hrtime(true)>$deadline || $r->expected !== 6
+        || $r->pending+$r->in_progress+$r->succeeded+$r->failed+$r->unknown !== 6) {
+        throw new LogicException($messages['body']);
+    }
+} while (in_array($r->status,['queued','running'],true));
+if ($r->status !== 'completed' || $r->succeeded !== 6) {
+    throw new LogicException($messages['body']);
+}

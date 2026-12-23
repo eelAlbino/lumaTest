@@ -182,4 +182,16 @@ final class OpenApiTest extends TestCase
         }
         return $node;
     }
+
+    /**
+     * В опубликованном POST импорта ожидаем предел 16 КиБ. Другой размер или пропуск
+     * лимита должен провалить проверку даже после пересборки из изменённого перевода.
+     */
+    public function test_import_line_limit(): void
+    {
+        $spec = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'), true, flags: JSON_THROW_ON_ERROR);
+        $description = $spec['paths']['/api/projects/{project}/imports']['post']['description'];
+        $limit = trim(file_get_contents(__DIR__.'/fixtures/import-line-limit.txt'));
+        self::assertStringContainsString($limit, $description);
+    }
 }

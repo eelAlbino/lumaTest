@@ -156,17 +156,19 @@ final class ImportsTest extends TestCase
 
     /**
      * Для HTTP и CLI сверяем код и номер строки. Пустой файл, неверный UTF-8, NUL, лишний BOM и
-     * одиночный CR отклоняются. Лимит 16 384 байта проверяем с CRLF и без него. При ошибке на строке
-     * 502 остаётся только первая пачка. Повтор POST сохраняет итоговый статус.
+     * одиночный CR отклоняются. С CRLF и без него принимаем 16 383 и 16 384 байта UTF-8,
+     * отклоняем 16 385. При ошибке на строке 502 остаётся первая пачка. Повтор POST сохраняет статус.
      */
     public function testContent(): void
     {
         $cases = [['','empty',null], [" \n\t",'empty',null], ["a\n\xff",'encoding',2],
             ["\0",'nul',1], ["\n\u{feff}",'bom',2], ["a\rb",'separator',1],
             [str_repeat("a\n\n",250)."lost\nbad\0",'nul',502], [str_repeat('x',1000000),'too_long',1]];
-        foreach ([16383,16384,16385] as $n) {
+        foreach ([16383 => null, 16384 => null, 16385 => 'too_long'] as $size => $error) {
+            $text = str_repeat("\u{00e9}", intdiv($size, 2)).str_repeat('x', $size % 2);
+            self::assertSame($size, strlen($text));
             foreach (["\r\n",''] as $end) {
-                $cases[] = ["\u{feff}".str_repeat('x',$n).$end,$n>16384?'too_long':null,$n>16384?1:null];
+                $cases[] = ["\u{feff}".$text.$end, $error, $error === null ? null : 1];
             }
         }
         foreach ($cases as $i=>[$bytes,$code,$line]) {

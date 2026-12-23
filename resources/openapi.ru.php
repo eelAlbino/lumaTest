@@ -1,16 +1,27 @@
 <?php
 
+$imports = require __DIR__.'/imports.ru.php';
+$runs = require __DIR__.'/runs.ru.php';
+
 return [
+    'missingExample'=>['code'=>'missing', 'message'=>$imports['missing']],
+    'largeExample'=>['code'=>'large', 'message'=>$imports['large']],
+    'invalidUploadExample'=>['code'=>'invalid', 'message'=>$imports['invalid']],
+    'storageExample'=>['code'=>'storage', 'message'=>$imports['storage']],
+    'runMissingExample'=>['code'=>'missing', 'message'=>$runs['missing']],
+    'runInvalidExample'=>['code'=>'invalid', 'message'=>$runs['invalid'], 'errors'=>['import_id'=>[$runs['invalid']]]],
+    'runUnavailableExample'=>['code'=>'run_unavailable', 'message'=>$runs['run_unavailable']],
     'importRead'=>'Один снимок прогресса без текста и пути.',
     'runRead'=>'Не раскрываем наличие замера в другом проекте.',
     'runStart'=>'Запустить замер',
     'runRules'=>'Только готовый импорт. Обе позиции синтетические. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.',
     'runAccepted'=>'Замер создан. Перейдите по Location.',
+    'runLocation'=>'Путь к состоянию замера из data.status_url.',
     'runLink'=>'Проверить состояние замера',
     'runRepeat'=>'Текущий прогресс и исходные настройки. Неопределённые исходы unknown автоматически не повторяются.',
     'runMissing'=>'Проект, импорт или замер не найден.',
     'runConflict'=>'Ключ занят другим набором или импорт не готов.',
-    'runInvalid'=>'Неверное поле или заголовок. Путь указан в errors.',
+    'runInvalid'=>'Неверное поле или заголовок. В errors указан путь. Для поля «0» возвращается массив с одним списком сообщений.',
     'runUnavailable'=>'run_unavailable — проверьте настройки и доступность БД.',
     'runExample'=>['data'=>[
         'id'=>73,'project_id'=>42,'import_id'=>15,'status_url'=>'/api/projects/42/runs/73','mode'=>'offline',
@@ -20,7 +31,7 @@ return [
     'upload'=>'Загрузить промпты',
     'format'=>'TXT UTF-8 до 100 МиБ, строка до 16 КиБ, LF или CRLF. Пробельные строки пропускаются. Ключ чувствителен к регистру и действует в одном проекте.',
     'accepted'=>'Файл принят. Проверяйте состояние по ссылке.',
-    'link'=>'Ссылка на состояние импорта.',
+    'link'=>'Путь к состоянию импорта из data.status_url.',
     'repeat'=>'Тот же ключ и байты. Возвращено текущее состояние.',
     'missing'=>'Проект или импорт не найден.',
     'conflict'=>'С этим ключом уже загружен другой файл.',

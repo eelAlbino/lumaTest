@@ -58,7 +58,8 @@
                         "description": "Файл принят. Проверяйте состояние по ссылке.",
                         "headers": {
                             "Location": {
-                                "description": "Ссылка на состояние импорта.",
+                                "description": "Путь к состоянию импорта из data.status_url.",
+                                "required": true,
                                 "schema": {
                                     "type": "string"
                                 }
@@ -124,6 +125,15 @@
                     },
                     "200": {
                         "description": "Тот же ключ и байты. Возвращено текущее состояние.",
+                        "headers": {
+                            "Location": {
+                                "description": "Путь к состоянию импорта из data.status_url.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -183,7 +193,34 @@
                         }
                     },
                     "404": {
-                        "description": "Проект или импорт не найден."
+                        "description": "Проект или импорт не найден.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Ресурс не найден."
+                                }
+                            }
+                        }
                     },
                     "409": {
                         "description": "С этим ключом уже загружен другой файл.",
@@ -211,13 +248,94 @@
                         }
                     },
                     "413": {
-                        "description": "Файл больше 100 МиБ или тело больше 102 МиБ."
+                        "description": "Файл больше 100 МиБ или тело больше 102 МиБ.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "large"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "large",
+                                    "message": "Превышен размер файла или тела запроса."
+                                }
+                            }
+                        }
                     },
                     "422": {
-                        "description": "Неверное поле, файл или ключ."
+                        "description": "Неверное поле, файл или ключ.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "invalid"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "invalid",
+                                    "message": "Проверьте проект, ключ и файл."
+                                }
+                            }
+                        }
                     },
                     "503": {
-                        "description": "Сбой записи. Повторите с тем же ключом."
+                        "description": "Сбой записи. Повторите с тем же ключом.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "storage"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "storage",
+                                    "message": "Ошибка доступа к хранилищу."
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -354,7 +472,34 @@
                         }
                     },
                     "404": {
-                        "description": "Проект или импорт не найден."
+                        "description": "Проект или импорт не найден.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Ресурс не найден."
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -794,7 +939,8 @@
                         "description": "Замер создан. Перейдите по Location.",
                         "headers": {
                             "Location": {
-                                "description": "Проверить состояние замера",
+                                "description": "Путь к состоянию замера из data.status_url.",
+                                "required": true,
                                 "schema": {
                                     "type": "string"
                                 }
@@ -958,6 +1104,15 @@
                     },
                     "200": {
                         "description": "Текущий прогресс и исходные настройки. Неопределённые исходы unknown автоматически не повторяются.",
+                        "headers": {
+                            "Location": {
+                                "description": "Путь к состоянию замера из data.status_url.",
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1115,7 +1270,34 @@
                         }
                     },
                     "404": {
-                        "description": "Проект, импорт или замер не найден."
+                        "description": "Проект, импорт или замер не найден.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Ресурс не найден."
+                                }
+                            }
+                        }
                     },
                     "409": {
                         "description": "Ключ занят другим набором или импорт не готов.",
@@ -1144,10 +1326,100 @@
                         }
                     },
                     "422": {
-                        "description": "Неверное поле или заголовок. Путь указан в errors."
+                        "description": "Неверное поле или заголовок. В errors указан путь. Для поля «0» возвращается массив с одним списком сообщений.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message",
+                                        "errors"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "invalid"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "oneOf": [
+                                                {
+                                                    "maxProperties": 1,
+                                                    "minProperties": 1,
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        },
+                                                        "maxItems": 1,
+                                                        "minItems": 1
+                                                    }
+                                                },
+                                                {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        },
+                                                        "maxItems": 1,
+                                                        "minItems": 1
+                                                    },
+                                                    "maxItems": 1,
+                                                    "minItems": 1
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "invalid",
+                                    "message": "Проверьте поле запроса.",
+                                    "errors": {
+                                        "import_id": [
+                                            "Проверьте поле запроса."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
                     },
                     "503": {
-                        "description": "run_unavailable — проверьте настройки и доступность БД."
+                        "description": "run_unavailable — проверьте настройки и доступность БД.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "run_unavailable"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "run_unavailable",
+                                    "message": "Замер недоступен. Повторите с тем же ключом."
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1341,7 +1613,34 @@
                         }
                     },
                     "404": {
-                        "description": "Проект, импорт или замер не найден."
+                        "description": "Проект, импорт или замер не найден.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Ресурс не найден."
+                                }
+                            }
+                        }
                     }
                 }
             }

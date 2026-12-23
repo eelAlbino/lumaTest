@@ -6,6 +6,7 @@ use App\OpenApi\Parameters\IdempotencyKey;
 use App\OpenApi\Parameters\PathId;
 use App\OpenApi\Responses\Accepted;
 use App\OpenApi\Responses\Conflict;
+use App\OpenApi\Responses\Failure;
 use App\OpenApi\Schemas\ImportContent;
 use OpenApi\Attributes as OA;
 
@@ -22,12 +23,12 @@ use OpenApi\Attributes as OA;
         ]))),
     responses:[
         new Accepted('@accepted', new ImportContent(), '@link'),
-        new OA\Response(response:200, description:'@repeat', content:new ImportContent()),
-        new OA\Response(response:404, description:'@missing'),
+        new Accepted('@repeat', new ImportContent(), '@link', 200),
+        new Failure(404, '@missing', 'missing'),
         new Conflict('@conflict', ['idempotency_conflict']),
-        new OA\Response(response:413, description:'@large'),
-        new OA\Response(response:422, description:'@invalidUpload'),
-        new OA\Response(response:503, description:'@storage'),
+        new Failure(413, '@large', 'large'),
+        new Failure(422, '@invalidUpload', 'invalid'),
+        new Failure(503, '@storage', 'storage'),
     ],
 )]
 #[OA\Get(
@@ -38,7 +39,7 @@ use OpenApi\Attributes as OA;
     ],
     responses:[
         new OA\Response(response:200, description:'@counts', content:new ImportContent(true)),
-        new OA\Response(response:404, description:'@missing'),
+        new Failure(404, '@missing', 'missing'),
     ],
 )]
 final class ImportOperations

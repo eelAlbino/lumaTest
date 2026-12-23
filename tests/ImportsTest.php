@@ -8,9 +8,13 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__.'/ChecksError.php';
+
 /** Настоящие PostgreSQL и диск. Подменяем передачу файла, задание вызываем вручную. */
 final class ImportsTest extends TestCase
 {
+    use ChecksError;
+
     private $http;
     private int $project;
     private string $path;
@@ -45,7 +49,11 @@ final class ImportsTest extends TestCase
         $response = $this->http->handle($request);
         self::assertSame($status, $response->getStatusCode(), $response->getContent());
         $json = json_decode($response->getContent(), true);
-        if ($status === 202) {
+        $codes = [404=>'missing',413=>'large',422=>'invalid',503=>'storage'];
+        if (isset($codes[$status])) {
+            $this->checkError($response, 'imports', 'post', $status, $codes[$status]);
+        }
+        if (in_array($status, [200,202], true)) {
             self::assertSame($json['data']['status_url'], $response->headers->get('Location'));
         }
         return $json['data'] ?? $json;
@@ -192,8 +200,35 @@ final class ImportsTest extends TestCase
         self::assertSame(0, DB::table('prompt_imports')->where('project_id',$this->project)->count());
         $item = $this->send('ok',str_repeat('A',128),202);
         $other = DB::scalar('insert into projects default values returning id');
-        self::assertSame(404, $this->http->handle(Request::create("/api/projects/$other/imports/".$item['id']))->getStatusCode());
+        $foreign = Request::create("/api/projects/$other/imports/".$item['id']);
+        $this->checkError($this->http->handle($foreign), 'imports/{import}', 'get', 404, 'missing');
         (new ProcessImport($item['id']))->handle();
+    }
+
+    /** Подменяем ошибки загрузки PHP без заполнения диска или отправки большого файла. */
+    public function testUploadErrors(): void
+    {
+        foreach ([UPLOAD_ERR_INI_SIZE=>[413,'large'], UPLOAD_ERR_CANT_WRITE=>[503,'storage']] as $error => [$status,$code]) {
+            $file = new UploadedFile($this->path, 'demo.txt', error:$error, test:true);
+            $request = Request::create("/api/projects/$this->project/imports", 'POST', files:['file'=>$file]);
+            $this->checkError($this->http->handle($request), 'imports', 'post', $status, $code);
+        }
+        $this->project = PHP_INT_MAX;
+        $this->send('ok','Demo',404);
+    }
+
+    /** Проверка размера тела выполняется до выбора маршрута, даже для GET. */
+    public function testGlobalSizeLimit(): void
+    {
+        $base = "/api/projects/$this->project";
+        foreach (['GET'=>['/api/ready',"$base/imports/1","$base/runs/1"],
+            'POST'=>['/api/projects',"$base/imports","$base/runs"]] as $method => $paths) {
+            foreach ($paths as $path) {
+                $request = Request::create($path, $method, server:['CONTENT_LENGTH'=>PHP_INT_MAX]);
+                // Сравниваем с ответом общего обработчика, документированным для импорта.
+                $this->checkError($this->http->handle($request), 'imports', 'post', 413, 'large');
+            }
+        }
     }
 
     /** Искусственный сбой после INSERT, до фиксации позиции. Следующая попытка должна начать с нуля. */

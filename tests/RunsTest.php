@@ -16,6 +16,29 @@ final class RunsTest extends TestCase
 {
     use ChecksError;
 
+    /** Замер до первого ответа доступен, видимость ещё неизвестна. */
+    public function testReport(): void
+    {
+        $brand = DB::scalar("insert into project_brands(project_id,role,domain) values (?,'brand','test.org') returning id",[$this->project]);
+        DB::insert("insert into brand_names(project_id,brand_id,display_name,name_key,is_primary) values (?,?,'Demo','demo',true)",[$this->project,$brand]);
+        $run = $this->post(202);
+        $url = $run['status_url'].'/report';
+        $response = $this->http->handle(Request::create($url));
+        self::assertSame(200, $response->getStatusCode());
+        $report = json_decode($response->getContent(),true)['data'];
+        self::assertNull($report['providers'][0]['visibility']);
+        $spec = json_decode(file_get_contents(public_path('openapi.json')));
+        $schema = $spec->paths->{'/api/projects/{project}/runs/{run}/report'}->get->responses->{200}
+            ->content->{'application/json'}->schema;
+        $visibility = $schema->properties->data->properties->providers->items->properties->visibility;
+        self::assertTrue($visibility->nullable);
+        self::assertSame('number',$visibility->type);
+        $visibility->type = ['number','null'];
+        self::assertTrue((new Opis\JsonSchema\Validator())->validate(json_decode($response->getContent()),$schema)->isValid());
+        self::assertSame($url, $run['report_url']);
+        self::assertSame($url, $this->post(200)['report_url']);
+    }
+
     private $http;
     private int $project;
     private int $import;

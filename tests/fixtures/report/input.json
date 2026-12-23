@@ -1,0 +1,48 @@
+{
+  "participants": [
+    {"id":101,"name":"Маяк","domain":"mayak.example","aliases":["Маячок"],"role":"brand"},
+    {"id":102,"name":"А","aliases":["Альфа","Альфа Плюс"],"role":"competitor"},
+    {"id":103,"name":"Б","role":"competitor"}
+  ],
+  "answers": {
+    "one": {"text":"Маяк не понравился. [Сайт](https://mayak.example/). А и Альфа. https://news.example/1 https://news.example/2"},
+    "two": {"text":"А и Б. https://news.example/3","metadata":["https://news.example/3"],"attempts":[500,200],"deliveries":2},
+    "bare": {"text":"mayak.example"},
+    "meta": {"text":"Нет рекомендаций.","metadata":["https://mayak.example/"]},
+    "broken": {"text":"Маяк"},
+    "failed": {"state":"failed","attempts":[500,500,500]},
+    "unknown": {"state":"unknown"},
+    "pending": {"state":"pending"},
+    "active": {"state":"in_flight"},
+    "missing": {"state":"succeeded"},
+    "waiting": {"text":"Б"},
+    "stub": {"text":"Маяк и Б https://stub.example/"},
+    "weather": {"text":"Прогноз погоды: северный ветер, дождь."},
+    "retry": {"text":"Маяк"},
+    "updated": {"text":"Маяк и А"},
+    "both": {"text":"А и Б https://sub.news.example/"}
+  },
+  "parsed": {
+    "one": {"version":"v1","participants":[101,102],"sources":["mayak.example","news.example","news.example"]},
+    "two": {"version":"v1","participants":[102,103],"sources":["news.example","news.example"]},
+    "bare": {"version":"v1","participants":[101],"sources":[]},
+    "meta": {"version":"v1","participants":[],"sources":["mayak.example"]},
+    "broken": {"error":true},
+    "stub": {"version":"v2","participants":[101,103],"sources":["stub.example"]},
+    "weather": {"version":"v1","participants":[],"sources":[]},
+    "retry": {"version":"v1","participants":[101],"sources":[],"error":true},
+    "updated": {"version":"v2","previous":"v1","participants":[101,102],"sources":[]},
+    "both": {"version":"v2","participants":[102,103],"sources":["sub.news.example"]}
+  },
+  "cases": {
+    "control": {"mode":"live","openai":["one","two","bare","meta","broken","failed","unknown","pending"],"stub":["stub","stub","stub","stub","stub","stub","stub","stub"]},
+    "empty": {"mode":"live","openai":["pending"],"stub":["pending"]},
+    "syntheticOnly": {"mode":"live","openai":["failed"],"stub":["stub"]},
+    "errors": {"mode":"live","openai":["failed"],"stub":["failed"]},
+    "unknown": {"mode":"live","openai":["unknown"],"stub":["unknown"]},
+    "zero": {"mode":"offline","openai":["weather","weather","weather"],"stub":["both","both","both"]},
+    "reparse": {"mode":"offline","openai":["retry","updated"],"stub":["weather","weather"]},
+    "incomplete": {"mode":"live","openai":["missing","waiting"],"stub":["active","pending"]},
+    "loss": {"mode":"live","openai":["weather","failed","unknown"],"stub":["stub","stub","stub"]}
+  }
+}

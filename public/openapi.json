@@ -956,6 +956,7 @@
                                         "data": {
                                             "required": [
                                                 "mode",
+                                                "report_url",
                                                 "status_url",
                                                 "status",
                                                 "providers",
@@ -982,6 +983,9 @@
                                                         "offline",
                                                         "live"
                                                     ]
+                                                },
+                                                "report_url": {
+                                                    "type": "string"
                                                 },
                                                 "status_url": {
                                                     "type": "string"
@@ -1184,6 +1188,7 @@
                                         "id": 73,
                                         "project_id": 42,
                                         "import_id": 15,
+                                        "report_url": "/api/projects/42/runs/73/report",
                                         "status_url": "/api/projects/42/runs/73",
                                         "mode": "offline",
                                         "providers": [
@@ -1231,6 +1236,7 @@
                                         "data": {
                                             "required": [
                                                 "mode",
+                                                "report_url",
                                                 "status_url",
                                                 "status",
                                                 "providers",
@@ -1257,6 +1263,9 @@
                                                         "offline",
                                                         "live"
                                                     ]
+                                                },
+                                                "report_url": {
+                                                    "type": "string"
                                                 },
                                                 "status_url": {
                                                     "type": "string"
@@ -1459,6 +1468,7 @@
                                         "id": 73,
                                         "project_id": 42,
                                         "import_id": 15,
+                                        "report_url": "/api/projects/42/runs/73/report",
                                         "status_url": "/api/projects/42/runs/73",
                                         "mode": "offline",
                                         "providers": [
@@ -1722,6 +1732,7 @@
                                         "data": {
                                             "required": [
                                                 "mode",
+                                                "report_url",
                                                 "status_url",
                                                 "status",
                                                 "providers",
@@ -1748,6 +1759,9 @@
                                                         "offline",
                                                         "live"
                                                     ]
+                                                },
+                                                "report_url": {
+                                                    "type": "string"
                                                 },
                                                 "status_url": {
                                                     "type": "string"
@@ -1950,6 +1964,7 @@
                                         "id": 73,
                                         "project_id": 42,
                                         "import_id": 15,
+                                        "report_url": "/api/projects/42/runs/73/report",
                                         "status_url": "/api/projects/42/runs/73",
                                         "mode": "offline",
                                         "providers": [
@@ -1971,6 +1986,680 @@
                                         "succeeded": 0,
                                         "failed": 0,
                                         "unknown": 0
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Проект, импорт или замер не найден.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Ресурс не найден."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/projects/{project}/runs/{run}/report": {
+            "get": {
+                "summary": "Видимость бренда, конкуренты и источники",
+                "description": "Видимость — ответы с брендом / разобранные ответы. Покрытие — разобранные / план. При нулевом знаменателе доля равна null. В примере бренд найден в 2 из 4 разобранных ответов при плане 8. Рейтинги live исключают заглушку, offline включает обе позиции. Ошибки — окончательные отказы и ошибки без успешного разбора. Смешанные версии отмечены отдельно.",
+                "operationId": "runReport",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "run",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Видимость бренда, конкуренты и источники",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "project_id",
+                                                "import_id",
+                                                "mode",
+                                                "status",
+                                                "brand",
+                                                "summary",
+                                                "providers",
+                                                "ranking_scope",
+                                                "top_competitors",
+                                                "top_domains"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "import_id": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "mode": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "live",
+                                                        "offline"
+                                                    ]
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "queued",
+                                                        "running",
+                                                        "completed",
+                                                        "completed_with_errors"
+                                                    ]
+                                                },
+                                                "brand": {
+                                                    "required": [
+                                                        "id",
+                                                        "name"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
+                                                },
+                                                "summary": {
+                                                    "required": [
+                                                        "expected",
+                                                        "analyzed",
+                                                        "coverage",
+                                                        "mixed_parser_versions",
+                                                        "parser_versions",
+                                                        "pending",
+                                                        "in_progress",
+                                                        "succeeded",
+                                                        "failed",
+                                                        "unknown",
+                                                        "unparsed",
+                                                        "missing_answers",
+                                                        "parse_failed",
+                                                        "reparse_failed",
+                                                        "is_partial",
+                                                        "has_gaps",
+                                                        "errors"
+                                                    ],
+                                                    "properties": {
+                                                        "expected": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "analyzed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "coverage": {
+                                                            "type": "number",
+                                                            "nullable": true,
+                                                            "maximum": 1,
+                                                            "minimum": 0
+                                                        },
+                                                        "mixed_parser_versions": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "parser_versions": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "integer",
+                                                                "minimum": 1
+                                                            }
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "in_progress": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "succeeded": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "failed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "unknown": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "unparsed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "missing_answers": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "parse_failed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "reparse_failed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "is_partial": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "has_gaps": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "errors": {
+                                                            "required": [
+                                                                "total",
+                                                                "failed",
+                                                                "parse_failed"
+                                                            ],
+                                                            "properties": {
+                                                                "total": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                },
+                                                                "failed": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                },
+                                                                "parse_failed": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                }
+                                                            },
+                                                            "type": "object",
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
+                                                },
+                                                "providers": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "expected",
+                                                            "analyzed",
+                                                            "coverage",
+                                                            "mixed_parser_versions",
+                                                            "parser_versions",
+                                                            "pending",
+                                                            "in_progress",
+                                                            "succeeded",
+                                                            "failed",
+                                                            "unknown",
+                                                            "unparsed",
+                                                            "missing_answers",
+                                                            "parse_failed",
+                                                            "reparse_failed",
+                                                            "is_partial",
+                                                            "has_gaps",
+                                                            "errors",
+                                                            "provider",
+                                                            "model",
+                                                            "synthetic",
+                                                            "actual_models",
+                                                            "brand_hits",
+                                                            "visibility"
+                                                        ],
+                                                        "properties": {
+                                                            "expected": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "analyzed": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "coverage": {
+                                                                "type": "number",
+                                                                "nullable": true,
+                                                                "maximum": 1,
+                                                                "minimum": 0
+                                                            },
+                                                            "mixed_parser_versions": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "parser_versions": {
+                                                                "type": "object",
+                                                                "additionalProperties": {
+                                                                    "type": "integer",
+                                                                    "minimum": 1
+                                                                }
+                                                            },
+                                                            "pending": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "in_progress": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "succeeded": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "failed": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "unknown": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "unparsed": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "missing_answers": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "parse_failed": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "reparse_failed": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "is_partial": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "has_gaps": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "errors": {
+                                                                "required": [
+                                                                    "total",
+                                                                    "failed",
+                                                                    "parse_failed"
+                                                                ],
+                                                                "properties": {
+                                                                    "total": {
+                                                                        "type": "integer",
+                                                                        "minimum": 0
+                                                                    },
+                                                                    "failed": {
+                                                                        "type": "integer",
+                                                                        "minimum": 0
+                                                                    },
+                                                                    "parse_failed": {
+                                                                        "type": "integer",
+                                                                        "minimum": 0
+                                                                    }
+                                                                },
+                                                                "type": "object",
+                                                                "additionalProperties": false
+                                                            },
+                                                            "provider": {
+                                                                "type": "string"
+                                                            },
+                                                            "model": {
+                                                                "type": "string"
+                                                            },
+                                                            "synthetic": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "actual_models": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "required": [
+                                                                        "model",
+                                                                        "answers"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "model": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "answers": {
+                                                                            "type": "integer",
+                                                                            "minimum": 0
+                                                                        }
+                                                                    },
+                                                                    "type": "object",
+                                                                    "additionalProperties": false
+                                                                }
+                                                            },
+                                                            "brand_hits": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "visibility": {
+                                                                "type": "number",
+                                                                "nullable": true,
+                                                                "maximum": 1,
+                                                                "minimum": 0
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 2,
+                                                    "minItems": 2
+                                                },
+                                                "ranking_scope": {
+                                                    "required": [
+                                                        "expected",
+                                                        "analyzed",
+                                                        "coverage",
+                                                        "mixed_parser_versions",
+                                                        "parser_versions",
+                                                        "synthetic",
+                                                        "providers"
+                                                    ],
+                                                    "properties": {
+                                                        "expected": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "analyzed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "coverage": {
+                                                            "type": "number",
+                                                            "nullable": true,
+                                                            "maximum": 1,
+                                                            "minimum": 0
+                                                        },
+                                                        "mixed_parser_versions": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "parser_versions": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "integer",
+                                                                "minimum": 1
+                                                            }
+                                                        },
+                                                        "synthetic": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "providers": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
+                                                },
+                                                "top_competitors": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "id",
+                                                            "answers",
+                                                            "name",
+                                                            "visibility"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "answers": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "visibility": {
+                                                                "type": "number",
+                                                                "nullable": true,
+                                                                "maximum": 1,
+                                                                "minimum": 0
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 10,
+                                                    "minItems": 0
+                                                },
+                                                "top_domains": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "answers",
+                                                            "host",
+                                                            "answer_share"
+                                                        ],
+                                                        "properties": {
+                                                            "answers": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "host": {
+                                                                "type": "string"
+                                                            },
+                                                            "answer_share": {
+                                                                "type": "number",
+                                                                "nullable": true,
+                                                                "maximum": 1,
+                                                                "minimum": 0
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 10,
+                                                    "minItems": 0
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 73,
+                                        "project_id": 42,
+                                        "import_id": 15,
+                                        "mode": "live",
+                                        "status": "running",
+                                        "brand": {
+                                            "id": 101,
+                                            "name": "Маяк"
+                                        },
+                                        "summary": {
+                                            "expected": 16,
+                                            "succeeded": 13,
+                                            "analyzed": 12,
+                                            "coverage": 0.75,
+                                            "parser_versions": {
+                                                "v1": 4,
+                                                "v2": 8
+                                            },
+                                            "mixed_parser_versions": true,
+                                            "pending": 1,
+                                            "in_progress": 0,
+                                            "failed": 1,
+                                            "unknown": 1,
+                                            "unparsed": 0,
+                                            "parse_failed": 1,
+                                            "reparse_failed": 0,
+                                            "missing_answers": 0,
+                                            "errors": {
+                                                "total": 2,
+                                                "failed": 1,
+                                                "parse_failed": 1
+                                            },
+                                            "is_partial": true,
+                                            "has_gaps": true
+                                        },
+                                        "providers": [
+                                            {
+                                                "expected": 8,
+                                                "pending": 1,
+                                                "in_progress": 0,
+                                                "succeeded": 5,
+                                                "failed": 1,
+                                                "unknown": 1,
+                                                "analyzed": 4,
+                                                "unparsed": 0,
+                                                "parse_failed": 1,
+                                                "reparse_failed": 0,
+                                                "missing_answers": 0,
+                                                "errors": {
+                                                    "total": 2,
+                                                    "failed": 1,
+                                                    "parse_failed": 1
+                                                },
+                                                "is_partial": true,
+                                                "has_gaps": true,
+                                                "coverage": 0.5,
+                                                "parser_versions": {
+                                                    "v1": 4
+                                                },
+                                                "mixed_parser_versions": false,
+                                                "provider": "openai",
+                                                "model": "demo",
+                                                "synthetic": false,
+                                                "actual_models": [],
+                                                "brand_hits": 2,
+                                                "visibility": 0.5
+                                            },
+                                            {
+                                                "provider": "stub",
+                                                "model": "stub-v1",
+                                                "synthetic": true,
+                                                "actual_models": [],
+                                                "expected": 8,
+                                                "pending": 0,
+                                                "in_progress": 0,
+                                                "succeeded": 8,
+                                                "failed": 0,
+                                                "unknown": 0,
+                                                "analyzed": 8,
+                                                "unparsed": 0,
+                                                "parse_failed": 0,
+                                                "reparse_failed": 0,
+                                                "missing_answers": 0,
+                                                "errors": {
+                                                    "total": 0,
+                                                    "failed": 0,
+                                                    "parse_failed": 0
+                                                },
+                                                "is_partial": false,
+                                                "has_gaps": false,
+                                                "coverage": 1,
+                                                "parser_versions": {
+                                                    "v2": 8
+                                                },
+                                                "mixed_parser_versions": false,
+                                                "brand_hits": 8,
+                                                "visibility": 1
+                                            }
+                                        ],
+                                        "ranking_scope": {
+                                            "providers": [
+                                                "openai"
+                                            ],
+                                            "synthetic": false,
+                                            "expected": 8,
+                                            "analyzed": 4,
+                                            "coverage": 0.5,
+                                            "parser_versions": {
+                                                "v1": 4
+                                            },
+                                            "mixed_parser_versions": false
+                                        },
+                                        "top_competitors": [
+                                            {
+                                                "id": 102,
+                                                "name": "А",
+                                                "answers": 2,
+                                                "visibility": 0.5
+                                            },
+                                            {
+                                                "id": 103,
+                                                "name": "Б",
+                                                "answers": 1,
+                                                "visibility": 0.25
+                                            }
+                                        ],
+                                        "top_domains": [
+                                            {
+                                                "host": "mayak.example",
+                                                "answers": 2,
+                                                "answer_share": 0.5
+                                            },
+                                            {
+                                                "host": "news.example",
+                                                "answers": 2,
+                                                "answer_share": 0.5
+                                            }
+                                        ]
                                     }
                                 }
                             }

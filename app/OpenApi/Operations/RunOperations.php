@@ -62,6 +62,12 @@ use OpenApi\Attributes as OA;
     new OA\Response(response:200, description:'@runRepeat', content:new RunContent()),
     new Failure(404, '@runMissing', 'missing'),
 ])]
+#[OA\Get(path:'/api/projects/{project}/runs/{run}/report', operationId:'runReport',
+    summary:'@reportTitle', description:'@reportRules', parameters:[new PathId('project'),new PathId('run')],
+    responses:[
+        new OA\Response(response:200,description:'@reportTitle',content:new \App\OpenApi\Schemas\ReportContent()),
+        new Failure(404,'@runMissing','missing'),
+    ])]
 final class RunOperations
 {
 }

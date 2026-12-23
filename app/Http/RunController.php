@@ -53,6 +53,13 @@ final class RunController
         return $data ? response()->json(['data'=>$data]) : $this->error('missing',404);
     }
 
+    /** Только чтение сохранённых данных. */
+    public function report(string $project, string $run, \App\Runs\RunReport $report): JsonResponse
+    {
+        $data = $report((int) $project,(int) $run);
+        return $data ? response()->json(['data'=>$data]) : $this->error('missing',404);
+    }
+
     /** Для 422 дополнительно указываем путь ошибки. */
     private function error(string $code, int $status, ?string $field = null): JsonResponse
     {

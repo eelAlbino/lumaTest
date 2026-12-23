@@ -1,1 +1,3 @@
 * text=auto eol=lf
+tests/Parser/v3/* -text
+tests/Parser/v3/SHA256SUMS whitespace=cr-at-eol

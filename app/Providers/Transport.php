@@ -19,21 +19,7 @@ final class Transport
             return new Result('network');
         }
         return $parse($response,new Result(status:$response->status(),
-            retrySeconds:self::delay($response->header('Retry-After'))));
-    }
-
-    /** Только целые секунды либо будущая HTTP-дата. */
-    private static function delay(?string $value): ?int
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        if (preg_match('/^\d{1,10}$/D',$value)) {
-            return (int) $value;
-        }
-        $date = \DateTimeImmutable::createFromFormat(DATE_RFC7231,$value,new \DateTimeZone('UTC'));
-        $seconds = $date ? $date->getTimestamp()-time() : 0;
-        return $seconds > 0 && $date->format(DATE_RFC7231)===$value ? $seconds : null;
+            retrySeconds:\App\Runs\Retry::seconds($response->header('Retry-After'),time())));
     }
 
     /** Общие статусы после проверки специальных кодов API. */

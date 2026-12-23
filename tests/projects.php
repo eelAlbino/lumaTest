@@ -194,6 +194,7 @@ foreach ([202,200,409] as $code) {
         }
         continue;
     }
+    schemaTypes($schema);
     $runId ??= $result->data->id;
     $url = "/api/projects/$project/runs/$runId";
     checkHeaders($http_response_header, $code, $start->responses->$code, $url);
@@ -204,6 +205,7 @@ foreach ([202,200,409] as $code) {
 }
 $deadline = hrtime(true) + 20_000_000_000;
 $schema = $read->responses->{'200'}->content->{'application/json'}->schema;
+schemaTypes($schema);
 do {
     usleep(100000);
     $result = json_decode(file_get_contents($base.$url), flags: JSON_THROW_ON_ERROR);

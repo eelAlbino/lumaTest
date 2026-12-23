@@ -12,7 +12,15 @@ $app = Application::configure(basePath: dirname(__DIR__))
     })
     ->create();
 
-// Даже при ошибке допуска клиент без явной подмены не выходит в сеть.
-$app->booted(fn()=>Illuminate\Support\Facades\Http::preventStrayRequests());
+// В тестах даже включение флага после загрузки не открывает сеть.
+$app->booted(function () {
+    Illuminate\Support\Facades\Http::preventStrayRequests();
+    if (config('runs.enabled') && config('runs.mode')==='live' && getenv('DB_DATABASE')!=='luma_test') {
+        Illuminate\Support\Facades\Http::allowStrayRequests([
+            'https://api.openai.com/v1/responses',
+            'https://generativelanguage.googleapis.com/v1beta/models/*:generateContent',
+        ]);
+    }
+});
 
 return $app;

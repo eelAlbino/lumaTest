@@ -1,6 +1,23 @@
 <?php
 
+// Пустые и логические значения нельзя превращать в нулевой предел.
+$number = static function ($value): ?int {
+    return (is_string($value) || is_int($value)) && preg_match('/^(0|[1-9][0-9]{0,8})$/D',(string)$value)
+        ? (int)$value : null;
+};
+$quotas = [];
+foreach (['OPENAI','GEMINI','STUB'] as $name) {
+    $quotas[strtolower($name)] = [
+        'group'=>env($name.'_QUOTA_GROUP','default'),
+        'rpm'=>$number(env($name.'_RPM',$name==='STUB' ? 60000 : 60)),
+        'rpd'=>$number(env($name.'_RPD',100000)),
+    ];
+}
+
 return [
+    'enabled'=>env('LLM_LIVE_ENABLED',false)===true,
+    'limit'=>$number(env('LLM_MAX_LIVE_REQUESTS_PER_RUN',100)),
+    'quotas'=>$quotas,
     'mode'=>env('RUN_MODE', 'offline'),
     'provider'=>env('RUN_PROVIDER', 'openai'),
     'model'=>env('RUN_MODEL', 'offline-v1'),

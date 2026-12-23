@@ -90,6 +90,8 @@ foreach (['openai','gemini','partial','offline','blocked'] as $case) {
     $name = in_array($case,['gemini','partial'],true) ? 'gemini' : 'openai';
     config(['runs.mode'=>$live ? 'live' : 'offline','runs.provider'=>$name,'runs.model'=>'original',
         'runs.max_tokens'=>128,'runs.keys.openai'=>'probe-key','runs.keys.gemini'=>'probe-key']);
+    // Для частичного результата оставляем только первые вызовы.
+    config(['runs.limit'=>3]);
     $run = $post($case,202);
     config(['runs.model'=>'changed','runs.keys.'.$name=>null,'runs.provider'=>'gemini']);
     checkLab($post($case,200)===$run);

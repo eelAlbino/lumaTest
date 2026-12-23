@@ -6,6 +6,74 @@ use PHPUnit\Framework\TestCase;
 /** Реальный реестр после загрузки Laravel. HTTP и подключения к сервисам здесь не нужны. */
 final class OpenApiTest extends TestCase
 {
+    /** Проверяем каждую операцию независимо от того, какие ответы попали в генерацию. */
+    public function test_response_coverage(): void
+    {
+        $paths = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'))->paths;
+        $missing = [];
+        foreach ([
+            '/api/ready'=>['get'=>[200,503]],
+            '/api/projects'=>['post'=>[201,422]],
+            '/api/projects/{project}/imports'=>['post'=>[200,202,404,409,413,422,503]],
+            '/api/projects/{project}/imports/{import}'=>['get'=>[200,404]],
+            '/api/projects/{project}/runs'=>['post'=>[200,202,404,409,422,503]],
+            '/api/projects/{project}/runs/{run}'=>['get'=>[200,404]],
+        ] as $path => $methods) {
+            foreach ($methods as $method => $statuses) {
+                foreach ($statuses as $status) {
+                    $response = $paths->$path->$method->responses->$status ?? null;
+                    if (!isset($response->content->{'application/json'}->schema)) {
+                        $missing[] = "$method $path $status schema";
+                    }
+                    if ($method === 'post' && in_array($status, [200,202], true)
+                        && (($response->headers->Location->schema->type ?? null) !== 'string'
+                            || !($response->headers->Location->required ?? false))) {
+                        $missing[] = "$method $path $status Location";
+                    }
+                }
+            }
+        }
+        self::assertSame([], $missing);
+    }
+
+    /** Повреждаем каждое обязательное поле примера независимо от списка required. */
+    public function test_error_examples(): void
+    {
+        $paths = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'))->paths;
+        $validator = new Opis\JsonSchema\Validator();
+        foreach ($paths as $path => $item) {
+            if (!str_contains($path, '{project}')) {
+                continue;
+            }
+            foreach ($item as $operation) {
+                foreach ($operation->responses as $status => $response) {
+                    if ($status < 400 || $status == 409) {
+                        continue;
+                    }
+                    $json = $response->content->{'application/json'};
+                    self::assertTrue($validator->validate($json->example, $json->schema)->isValid());
+                    $fields = ['code','message'];
+                    if ($status == 422 && str_ends_with($path, '/runs')) {
+                        $fields[] = 'errors';
+                        $broken = clone $json->example;
+                        $broken->errors = (object) ['import_id'=>[42]];
+                        self::assertFalse($validator->validate($broken, $json->schema)->isValid());
+                    }
+                    foreach ($fields as $field) {
+                        $broken = clone $json->example;
+                        unset($broken->$field);
+                        self::assertFalse($validator->validate($broken, $json->schema)->isValid());
+                        $broken->$field = 42;
+                        self::assertFalse($validator->validate($broken, $json->schema)->isValid());
+                    }
+                    $broken = clone $json->example;
+                    $broken->code = 'unexpected';
+                    self::assertFalse($validator->validate($broken, $json->schema)->isValid());
+                }
+            }
+        }
+    }
+
     /** Сравниваем в обе стороны, включая маршруты без параметров. */
     public function test_public_routes_match_document(): void
     {

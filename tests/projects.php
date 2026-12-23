@@ -25,7 +25,7 @@ function schemaTypes(object $schema): void
     }
 }
 
-/** Проверяем реальные заголовки. Для 202 сверяем Location с адресом состояния. */
+/** Проверяем реальные заголовки. Для регистрации и повтора сверяем Location с адресом состояния. */
 function checkHeaders(array $headers, int $status, object $response, ?string $location = null): void
 {
     $messages = require __DIR__.'/../resources/diagnostics.ru.php';
@@ -35,9 +35,23 @@ function checkHeaders(array $headers, int $status, object $response, ?string $lo
     if (!preg_grep('~^Content-Type: application/json(?:;|$)~i', $headers)) {
         throw new LogicException($messages['header']);
     }
-    if ($status === 202 && (($response->headers->Location->schema->type ?? null) !== 'string'
+    if ($location !== null && (($response->headers->Location->schema->type ?? null) !== 'string'
         || !in_array("Location: $location", $headers, true))) {
         throw new LogicException(sprintf($messages['schema'], $status, 'Location'));
+    }
+}
+
+// Даже при правильном описании заголовка повтор может вернуть чужую ссылку или потерять её.
+foreach (['imports','runs'] as $resource) {
+    $repeat = $spec->paths->{"/api/projects/{project}/$resource"}->post->responses->{200};
+    $expectedPath = "/api/projects/1/$resource/1";
+    foreach ([[], ["Location: /api/projects/2/$resource/1"]] as $headers) {
+        try {
+            checkHeaders(['HTTP/1.1 200 OK','Content-Type: application/json', ...$headers], 200, $repeat, $expectedPath);
+        } catch (LogicException) {
+            continue;
+        }
+        throw new LogicException(sprintf($messages['schema'], 200, 'Location'));
     }
 }
 
@@ -122,7 +136,7 @@ foreach ([[$key, 202], [$key, 200], [$key, 409], [$key.'-2', 202]] as [$uploadKe
         throw new LogicException(sprintf($messages['schema'], $expectedStatus, 'response'));
     }
     checkHeaders($http_response_header, $expectedStatus, $upload->responses->$expectedStatus,
-        $expectedStatus === 202 ? "/api/projects/$project/imports/".$actual->data->id : null);
+        $expectedStatus !== 409 ? "/api/projects/$project/imports/".$actual->data->id : null);
     if ($uploadKey !== $key) {
         $otherId = $actual->data->id;
         continue;
@@ -131,7 +145,7 @@ foreach ([[$key, 202], [$key, 200], [$key, 409], [$key.'-2', 202]] as [$uploadKe
         $id = $actual->data->id;
         $url = "/api/projects/$project/imports/$id";
     }
-    if ($expectedStatus !== 409 && ($actual->data->id !== $id || $actual->data->status_url !== $url)) {
+    if ($expectedStatus !== 409 && ($actual->data->project_id !== $project || $actual->data->id !== $id || $actual->data->status_url !== $url)) {
         throw new LogicException($messages['body']);
     }
 }
@@ -184,7 +198,7 @@ foreach ([202,200,409] as $code) {
     $url = "/api/projects/$project/runs/$runId";
     checkHeaders($http_response_header, $code, $start->responses->$code, $url);
     if (!$validator->validate($result,$schema)->isValid()
-        || $result->data->id !== $runId || $result->data->status_url !== $url || $result->data->import_id !== $id) {
+        || $result->data->project_id !== $project || $result->data->id !== $runId || $result->data->status_url !== $url || $result->data->import_id !== $id) {
         throw new LogicException($messages['body']);
     }
 }
@@ -195,7 +209,7 @@ do {
     $result = json_decode(file_get_contents($base.$url), flags: JSON_THROW_ON_ERROR);
     checkHeaders($http_response_header, 200, $read->responses->{200});
     $r = $result->data;
-    if (!$validator->validate($result,$schema)->isValid() || hrtime(true)>$deadline || $r->expected !== 6
+    if (!$validator->validate($result,$schema)->isValid() || hrtime(true)>$deadline || $r->project_id !== $project || $r->id !== $runId || $r->expected !== 6
         || $r->pending+$r->in_progress+$r->succeeded+$r->failed+$r->unknown !== 6) {
         throw new LogicException($messages['body']);
     }

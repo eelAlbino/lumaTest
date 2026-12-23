@@ -8,9 +8,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__.'/ChecksError.php';
+
 /** Настоящие транзакции PostgreSQL. HTTP внутри процесса, без Redis. */
 final class RunsTest extends TestCase
 {
+    use ChecksError;
+
     private $http;
     private int $project;
     private int $import;
@@ -44,7 +48,11 @@ final class RunsTest extends TestCase
         $response = $this->http->handle($request);
         self::assertSame($status, $response->getStatusCode(), $response->getContent());
         $json = json_decode($response->getContent(), true);
-        if ($status === 202) {
+        $codes = [404=>'missing',422=>'invalid',503=>'run_unavailable'];
+        if (isset($codes[$status])) {
+            $this->checkError($response, 'runs', 'post', $status, $codes[$status]);
+        }
+        if (in_array($status, [200,202], true)) {
             self::assertSame($json['data']['status_url'], $response->headers->get('Location'));
         }
         return $json['data'] ?? $json;
@@ -88,6 +96,9 @@ final class RunsTest extends TestCase
             self::assertArrayHasKey('Idempotency-Key',$this->post(422,$key)['errors']);
         }
         self::assertArrayHasKey('mode',$this->post(422,'Demo',['import_id'=>1,'mode'=>'offline'])['errors']);
+        // PHP сериализует единственный ключ 0 как список.
+        $numeric = $this->post(422,'Demo',['import_id'=>1, 0=>'extra']);
+        self::assertSame([[$numeric['message']]], $numeric['errors']);
         $run = $this->post(202);
         $other = $this->dataset();
         foreach (['pending','processing','failed'] as $status) {
@@ -105,7 +116,14 @@ final class RunsTest extends TestCase
         $this->post(404);
         foreach ([$this->project, PHP_INT_MAX, '9223372036854775808'] as $project) {
             $request = Request::create("/api/projects/$project/runs/".$run['id'],'GET',server:['HTTP_ACCEPT'=>'application/json']);
-            self::assertSame(404,$this->http->handle($request)->getStatusCode());
+            $response = $this->http->handle($request);
+            if (is_int($project)) {
+                $this->checkError($response, 'runs/{run}', 'get', 404, 'missing');
+            } else {
+                // За пределами bigint маршрут не совпадает.
+                self::assertSame(404, $response->getStatusCode());
+                self::assertObjectNotHasProperty('code', json_decode($response->getContent()));
+            }
         }
     }
 

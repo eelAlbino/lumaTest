@@ -31,7 +31,11 @@ final class ProvidersTest extends TestCase
             'max_tokens'=>128,'connect_seconds'=>2,'timeout_seconds'=>20];
     }
 
-    /** Текст ошибки намеренно противоречит структурному коду. */
+    /**
+     * На подменённых 429 текст всегда говорит о нехватке средств. Только структурный rate_limit_error
+     * допускает обычное ожидание, остальные коды означают финансовое ограничение. Маркер ключа не
+     * должен попасть в результат.
+     */
     public function testBilling(): void
     {
         $sequence = Http::fakeSequence();
@@ -46,7 +50,11 @@ final class ProvidersTest extends TestCase
         Http::assertSentCount(8);
     }
 
-    /** Фикстуры независимы от построения тела запросов. */
+    /**
+     * Оба адаптера получают независимые JSON-файлы через Http::fakeSequence. Проверяем по одному POST
+     * с нужной авторизацией без поля бренда. В ответе сохраняются границы сообщений, нулевой счётчик,
+     * ID, модель и каналы цитирования.
+     */
     public function testWire(): void
     {
         $fake = Http::fakeSequence();
@@ -74,7 +82,11 @@ final class ProvidersTest extends TestCase
             'generationConfig'=>['maxOutputTokens'=>128,'candidateCount'=>1]],$g->data());
     }
 
-    /** Проверяем финальные причины без публикации фрагментов. */
+    /**
+     * Подменяем повреждённый JSON, пустой текст, отказ после фрагмента, блокировку входа, фильтрацию и
+     * усечение. Ошибка не должна отдавать частичный текст или терять доступные токены. Строка «0»
+     * остаётся ответом.
+     */
     public function testInvalid(): void
     {
         $fake = Http::fakeSequence();
@@ -108,7 +120,11 @@ final class ProvidersTest extends TestCase
         self::assertSame(['0'],$a->send($this->input())->messages);
     }
 
-    /** Переход на другой адрес не должен породить второй запрос. */
+    /**
+     * Подменяем ответы Gemini. Различаем ошибки клиента, авторизации, модели, лимита и сервера.
+     * Редирект не вызывает второй запрос. Retry-After принимаем в секундах и как HTTP-дату, мусор
+     * игнорируем.
+     */
     public function testStatuses(): void
     {
         $fake = Http::fakeSequence();
@@ -128,14 +144,20 @@ final class ProvidersTest extends TestCase
         Http::assertSentCount(12);
     }
 
-    /** Потеря соединения после допуска оставляет неопределённый исход. */
+    /**
+     * Имитируем обрыв соединения с OpenAI. Нет подтверждения, что запрос не обработан, поэтому
+     * категория результата должна быть unknown.
+     */
     public function testTimeout(): void
     {
         Http::fake(Http::failedConnection('timeout probe-key'));
         self::assertSame('unknown',(new OpenAI())->send($this->input())->category());
     }
 
-    /** Проверяем границы распределения, ожидание и сценарии для следующих попыток. */
+    /**
+     * Фиксируем случайные числа и заменяем ожидание проверкой миллисекунд. Проверяем границы успеха,
+     * 429 с паузой и 500, затем девять непустых ответов demo без HTTP.
+     */
     public function testStub(): void
     {
         $rolls = [91,90,96,100,95,1];
@@ -156,13 +178,19 @@ final class ProvidersTest extends TestCase
         Http::assertNothingSent();
     }
 
-    /** Запрет действует до любой подмены, включая адреса за пределами двух API. */
+    /**
+     * До настройки HTTP-подмен проверяем флаг Laravel, запрещающий случайный выход в сеть. Реальный
+     * запрос для проверки не нужен.
+     */
     public function testStray(): void
     {
         self::assertTrue(Http::preventingStrayRequests());
     }
 
-    /** Ключ проверяется по имени провайдера из снимка даже после смены настроек. */
+    /**
+     * Разрешаем live только в тестовом объекте. После смены провайдера снимку OpenAI всё ещё нужен
+     * собственный ключ. С ключом допуск есть, с пустой моделью снова запрещён.
+     */
     public function testMissingKey(): void
     {
         $gate = new class extends \App\Providers\Access {
@@ -184,7 +212,10 @@ final class ProvidersTest extends TestCase
         self::assertFalse($gate->allows($s));
     }
 
-    /** Порядок вызовов не влияет на версию v1 и выбор по строке. */
+    /**
+     * Создаём словарь в PostgreSQL и вызываем demo вразнобой. Номер строки выбирает имя, алиас, домен
+     * или конкурента. В сценарии только с конкурентом бренд не должен появиться.
+     */
     public function testDictionary(): void
     {
         self::assertSame('luma_test',\Illuminate\Support\Facades\DB::scalar('select current_database()'));
@@ -203,7 +234,10 @@ final class ProvidersTest extends TestCase
         }
     }
 
-    /** Детализация уже включена в общие счётчики. */
+    /**
+     * В подменённом неполном ответе есть кешированные токены и токены рассуждения. Сохраняем
+     * детализацию, включая ноль, без повторного прибавления к общему числу.
+     */
     public function testUsageDetails(): void
     {
         Http::fakeSequence()->push(['status'=>'incomplete','usage'=>[

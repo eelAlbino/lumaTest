@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Режим parser ручного стенда provider-lab с подменённым HTTP. В weather остаются
+ * источники без упоминаний. В mixed два процесса обновляют факты без частичного
+ * результата для читателя. В crash восстанавливаем разбор без новой генерации.
+ * Отдельно проверяем обработку 500 синтетических ответов и измеряем SQL.
+ */
+
 use App\Projects\Dictionary;
 use App\Runs\ExecuteRequest;
 use Illuminate\Support\Facades\Artisan;

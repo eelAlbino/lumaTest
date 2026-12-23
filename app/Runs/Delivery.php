@@ -36,6 +36,8 @@ class Delivery
         $quota = Quota::settings($snapshot->mode,$snapshot->provider);
         $valid = $quota?->scope===$snapshot->scope && app(Access::class)->allows($snapshot);
         $start = hrtime(true);
+        // Слот Redis может пережить откат SQL. Лишнее ожидание безопаснее
+        // возврата слота, когда исход commit неизвестен и вызов мог состояться.
         $ms = $valid ? $quota->acquire($owner) : null;
         return DB::transaction(function () use ($id,$no,$owner,$quota,$valid,$ms,$start) {
             $input = DB::selectOne(<<<'SQL'
@@ -92,7 +94,11 @@ class Delivery
         return null;
     }
 
-    /** Порядок блокировок — пара, группа, замер, попытка. */
+    /**
+     * Порядок блокировок — пара, группа, замер, попытка.
+     * Из двух позиций на строку только одна платная. Резервируем первые вызовы
+     * всех строк заранее, иначе повторы в начале файла могут исчерпать весь лимит.
+     */
     private function charge(int $run,int $no): bool
     {
         return (bool) DB::update($no===1
@@ -158,7 +164,11 @@ class Delivery
         });
     }
 
-    /** Одна ограниченная пачка в autocommit. Только до открытия попытки возврат безопасен. */
+    /**
+     * Одна пачка в autocommit. У reserved ещё нет разрешения отправлять запрос.
+     * После перехода в in_flight провайдер уже мог списать деньги. Потеря worker
+     * оставляет unknown без автоматической отправки и без возврата лимита.
+     */
     public function recover(): void
     {
         DB::statement(<<<'SQL'

@@ -1,5 +1,6 @@
 <?php
 
+/** Проверяем целостность четырёх выборок перед оценкой. Порог качества не задан. */
 use App\Parser\AnswerParser;
 use App\Projects\Dictionary;
 

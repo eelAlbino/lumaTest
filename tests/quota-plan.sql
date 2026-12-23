@@ -1,4 +1,6 @@
--- Для luma_test после quota-lab. Откат включает синтетический журнал.
+-- В luma_test после quota-lab добавляем 100 000 попыток одной группы.
+-- Сравниваем планы поиска границ минуты и суток по буферам и числу строк.
+-- План оценивается вручную. В конце откатываем синтетические записи.
 \set ON_ERROR_STOP on
 BEGIN;
 INSERT INTO projects DEFAULT VALUES RETURNING id AS project \gset

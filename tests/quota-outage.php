@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * На изолированном стенде без Redis вызываем обработчик напрямую в offline.
+ * Пара остаётся pending с причиной redis_unavailable и будущим сроком без попытки.
+ * Возобновление работы после запуска Redis проверяется отдельно по выведенным ID.
+ */
+
 use App\Runs\Delivery;
 use App\Runs\ExecuteRequest;
 use App\Runs\Offline;

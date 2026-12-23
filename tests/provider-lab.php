@@ -1,5 +1,12 @@
 <?php
 
+/**
+ * Ручной опыт в luma_test с двумя worker и подменой внешнего HTTP.
+ * Дубли не удваивают вызовы. В partial один 429 оставляет пять ответов,
+ * offline не выходит в сеть, blocked не создаёт попыток. Проверяем снимок модели
+ * и отсутствие маркеров ключа и промпта в очереди, ответе API и выводе процессов.
+ */
+
 use App\Providers\Access;
 use App\Runs\ExecuteRequest;
 use Illuminate\Contracts\Console\Kernel;

@@ -6,7 +6,10 @@ use PHPUnit\Framework\TestCase;
 /** Реальный реестр после загрузки Laravel. HTTP и подключения к сервисам здесь не нужны. */
 final class OpenApiTest extends TestCase
 {
-    /** Проверяем каждую операцию независимо от того, какие ответы попали в генерацию. */
+    /**
+     * По независимой таблице успешных ответов, повторов и ошибок ищем JSON-схему для каждого статуса.
+     * Для 200 и 202 при регистрации обязателен строковый Location.
+     */
     public function test_response_coverage(): void
     {
         $paths = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'))->paths;
@@ -37,7 +40,11 @@ final class OpenApiTest extends TestCase
         self::assertSame([], $missing);
     }
 
-    /** Повреждаем каждое обязательное поле примера независимо от списка required. */
+    /**
+     * Для импорта и замера берём примеры ошибок кроме 409. Схема должна принять оригинал и отвергнуть
+     * пропуск поля, неверный тип и неизвестный код. У 422 замера отдельно портим вложенный список
+     * сообщений.
+     */
     public function test_error_examples(): void
     {
         $paths = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'))->paths;
@@ -75,7 +82,10 @@ final class OpenApiTest extends TestCase
         }
     }
 
-    /** Сравниваем в обе стороны, включая маршруты без параметров. */
+    /**
+     * Сопоставляем реестр Laravel и OpenAPI в обе стороны без автоматического HEAD. Ожидаем разрешимые
+     * ссылки, уникальные operationId и точное совпадение имён параметров пути, включая пути без ID.
+     */
     public function test_public_routes_match_document(): void
     {
         $app = require __DIR__.'/../bootstrap/app.php';

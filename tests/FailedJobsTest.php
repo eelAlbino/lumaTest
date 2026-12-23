@@ -10,7 +10,10 @@ use PHPUnit\Framework\TestCase;
 /** Проверяем контракт установленного драйвера с PostgreSQL без запуска worker. */
 final class FailedJobsTest extends TestCase
 {
-    /** Минимальное тело с UUID и исключение передаём напрямую драйверу. */
+    /**
+     * Передаём драйверу исключение об исчерпании попыток. По UUID должны читаться очередь, тело,
+     * причина и время отказа. Откатываем запись даже при ошибке проверки.
+     */
     public function testFailedDeliveryCanBeFoundByUuid(): void
     {
         $app = require __DIR__.'/../bootstrap/app.php';

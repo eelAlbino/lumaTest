@@ -53,6 +53,7 @@ foreach (['create' => 201, 'collision' => 422] as $example => $status) {
     }
     $expected = $response->example;
     if ($status === 201) {
+        $project = $actual->data->id;
         $expected->data->id = $actual->data->id;
         $expected->data->brand->id = $actual->data->brand->id;
         foreach ($expected->data->competitors as $i => $item) {
@@ -70,4 +71,50 @@ foreach (['create' => 201, 'collision' => 422] as $example => $status) {
     if (json_encode($actual) !== json_encode($expected)) {
         throw new LogicException($messages['body']);
     }
+}
+
+// Реальная отправка multipart из app, диспетчер и worker на общей очереди.
+// Проверяем ответы по схемам с независимым эталоном счётчиков.
+$path = '/api/projects/{project}/imports';
+$upload = $spec->paths->$path->post;
+$status = $spec->paths->{$path.'/{import}'}->get;
+$base = 'http://127.0.0.1:8000';
+$key = bin2hex(random_bytes(12));
+foreach ([202, 200, 409] as $expectedStatus) {
+    $text = $expectedStatus === 409 ? 'other' : "a\n\n0\na";
+    $context = stream_context_create(['http'=>[
+        'method'=>'POST', 'timeout'=>6, 'ignore_errors'=>true,
+        'header'=>['Content-Type: multipart/form-data; boundary=example', 'Idempotency-Key: '.$key],
+        'content'=>"--example\r\nContent-Disposition: form-data; name=\"file\"; filename=\"demo.txt\"\r\n\r\n$text\r\n--example--\r\n",
+    ]]);
+    $body = file_get_contents("$base/api/projects/$project/imports", false, $context);
+    $actual = json_decode($body, flags: JSON_THROW_ON_ERROR);
+    $schema = $upload->responses->$expectedStatus->content->{'application/json'}->schema;
+    if (!str_contains($http_response_header[0], " $expectedStatus ") || !$validator->validate($actual, $schema)->isValid()) {
+        throw new LogicException(sprintf($messages['schema'], $expectedStatus, 'response'));
+    }
+    if ($expectedStatus === 202) {
+        $id = $actual->data->id;
+        $url = "/api/projects/$project/imports/$id";
+    }
+    if ($expectedStatus !== 409 && ($actual->data->id !== $id || $actual->data->status_url !== $url)) {
+        throw new LogicException($messages['body']);
+    }
+}
+
+$schema = $status->responses->{'200'}->content->{'application/json'}->schema;
+schemaTypes($schema);
+$deadline = hrtime(true) + 15_000_000_000;
+do {
+    usleep(200000);
+    $actual = json_decode(file_get_contents($base.$url), flags: JSON_THROW_ON_ERROR);
+    if (!$validator->validate($actual, $schema)->isValid() || hrtime(true) > $deadline) {
+        throw new LogicException($messages['body']);
+    }
+} while (in_array($actual->data->status, ['pending','processing'], true));
+$expected = $status->responses->{'200'}->content->{'application/json'}->example;
+$expected->data->id = $id;
+$expected->data->project_id = $project;
+if ($actual != $expected) {
+    throw new LogicException($messages['body']);
 }

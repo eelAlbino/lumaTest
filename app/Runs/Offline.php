@@ -2,12 +2,19 @@
 
 namespace App\Runs;
 
-/** Детерминированный локальный исполнитель без HTTP и внутренних повторов. */
-class Offline
+use App\Providers\Provider;
+use App\Providers\Result;
+use App\Providers\Stub;
+
+/** Локальный исполнитель без HTTP и внутренних повторов. */
+class Offline implements Provider
 {
     /** Использует только зафиксированные настройки и неизменяемый текст. */
-    public function send(object $input): string
+    public function send(object $input): Result
     {
-        return sprintf('[synthetic %s/%s] %s', $input->provider, $input->model, $input->content);
+        if ($input->provider==='stub') {
+            return app(Stub::class)->send($input);
+        }
+        return new Result(messages:[sprintf('[synthetic %s/%s] %s', $input->provider, $input->model, $input->content)]);
     }
 }

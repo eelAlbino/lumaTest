@@ -2,7 +2,7 @@
 
 use Illuminate\Foundation\Application;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(api: __DIR__.'/../routes/api.php')
     ->withMiddleware()
     ->withExceptions(function (Illuminate\Foundation\Configuration\Exceptions $exceptions) {
@@ -11,3 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->create();
+
+// Даже при ошибке допуска клиент без явной подмены не выходит в сеть.
+$app->booted(fn()=>Illuminate\Support\Facades\Http::preventStrayRequests());
+
+return $app;

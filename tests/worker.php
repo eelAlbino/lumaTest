@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * CI отправляет задание с уникальной меткой. За десять секунд в Redis должно появиться
+ * имя отдельного worker. При sync, паузе worker или потере Redis ожидаем код выхода 1.
+ * Внешний таймаут не считается успешной проверкой отказа.
+ */
+
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Redis;
 

@@ -59,7 +59,10 @@ final class RunsTest extends TestCase
         return $json['data'] ?? $json;
     }
 
-    /** Сбой конфигурации не мешает чтению и не занимает новый ключ. */
+    /**
+     * Две строки дают четыре ожидающие пары. При поломке конфигурации старый ключ возвращает прежний
+     * замер, новый получает 503 и остаётся свободным для регистрации после исправления.
+     */
     public function testRegistration(): void
     {
         $run = $this->post(202);
@@ -72,7 +75,11 @@ final class RunsTest extends TestCase
         self::assertNotSame($run['id'], $this->post(202, 'demo')['id']);
     }
 
-    /** Реальная фиксация ответа, отказ записи после удаления фактов и повтор без генерации. */
+    /**
+     * Подменяем генерацию и ломаем повторную запись фактов ограничением PostgreSQL. Откат сохраняет
+     * старые факты и дату. Команда устраняет ошибку без второго вызова, даже принудительный разбор не
+     * затирает более новую версию.
+     */
     public function testAnswerRecovery(): void
     {
         $brand = DB::scalar("insert into project_brands(project_id,role,domain) values (?,'brand','test.org') returning id",[$this->project]);
@@ -123,7 +130,10 @@ final class RunsTest extends TestCase
         self::assertSame('succeeded',DB::table('run_attempts')->where('run_request_id',$id)->value('outcome'));
     }
 
-    /** Первая ошибка парсера не меняет успешную генерацию и не теряет исходный ответ. */
+    /**
+     * Первую запись фактов блокируем в БД. Генерация остаётся успешной, текст сохранён с parse_failed
+     * без источников. После снятия ограничения answers:parse восстанавливает источник.
+     */
     public function testFirstParseFailure(): void
     {
         $run = $this->post(202)['id'];
@@ -151,7 +161,10 @@ final class RunsTest extends TestCase
         self::assertSame(1,DB::table('answer_sources')->where('run_request_id',$id)->count());
     }
 
-    /** Даже прямая запись не может связать ответ с чужим проектом или вариантом конкурента. */
+    /**
+     * Длинная ссылка должна сохраниться целиком. Пробуем изменить принадлежность фактов прямым SQL.
+     * Составные внешние ключи отклоняют чужой проект и вариант другого участника (23503).
+     */
     public function testAnswerIsolation(): void
     {
         $other = DB::scalar('insert into projects default values returning id');
@@ -185,7 +198,10 @@ final class RunsTest extends TestCase
         $row->update(['brand_name_id'=>$variant]);
     }
 
-    /** Прямой вызов задания моделирует повторную доставку. */
+    /**
+     * Вызываем обработчик повторно для тех же пар без запуска worker. У каждой остаётся одна попытка и
+     * один ответ, повтор POST показывает завершённый замер.
+     */
     public function testDuplicate(): void
     {
         $run = $this->post(202);
@@ -199,7 +215,11 @@ final class RunsTest extends TestCase
         self::assertSame('completed', $this->post(200)['status']);
     }
 
-    /** Проверяем приоритет принадлежности, конфликта и готовности. */
+    /**
+     * Некорректные типы, диапазон ID, лишние поля и плохие ключи дают 422. Для незавершённого или
+     * проваленного импорта конфликт ключа приоритетнее ошибки готовности. Несходящиеся счётчики не
+     * создают замер. Чужие данные скрыты за 404.
+     */
     public function testValidation(): void
     {
         foreach ([[],['import_id'=>0],['import_id'=>-1],['import_id'=>true],['import_id'=>'1'],
@@ -241,7 +261,10 @@ final class RunsTest extends TestCase
         }
     }
 
-    /** Сдвигаем сроки в БД вместо ожидания. Старый токен теряет оба права. */
+    /**
+     * Имитируем истечение срока сначала до допуска, затем после него. Старый владелец не начинает
+     * вызов, новый получает допуск. После истечения срока запоздалый ответ не меняет unknown.
+     */
     public function testOwnership(): void
     {
         $run = $this->post(202);
@@ -264,7 +287,10 @@ final class RunsTest extends TestCase
         self::assertFalse(DB::table('answers')->where('run_request_id',$id)->exists());
     }
 
-    /** Нарушение NOT NULL при вставке ответа откатывает оба предшествующих UPDATE. */
+    /**
+     * Ответ без текста нарушает NOT NULL. PostgreSQL откатывает закрытие попытки и смену статуса пары.
+     * После истечения срока остаётся unknown, повторная отправка запрещена.
+     */
     public function testAnswerRollback(): void
     {
         $run = $this->post(202);
@@ -286,7 +312,10 @@ final class RunsTest extends TestCase
         self::assertNull($delivery->reserve($id,1));
     }
 
-    /** Первая отправка бросает исключение, остальные блокируются сменой режима. */
+    /**
+     * Подменённый исполнитель бросает исключение, затем меняется режим. Только первая пара получает
+     * unknown, три остальные завершаются отказом без отправки. Итог — completed_with_errors.
+     */
     public function testUncertainAndBlocked(): void
     {
         $run = $this->post(202);
@@ -311,7 +340,10 @@ final class RunsTest extends TestCase
         self::assertSame('completed_with_errors',$result['status']);
     }
 
-    /** Проверяем реальные составные FK без помощи приложения. */
+    /**
+     * Подставляем несовместимые идентификаторы напрямую в PostgreSQL. Связь с чужим проектом,
+     * провайдером, импортом или строкой должен отклонить именно внешний ключ (23503).
+     */
     public function testForeignKeys(): void
     {
         $run = $this->post(202);
@@ -332,7 +364,10 @@ final class RunsTest extends TestCase
         }
     }
 
-    /** Запрет исполнения не расходует попытку даже с заполненным ключом. */
+    /**
+     * После регистрации запрещаем исполнение при заполненном ключе. Обработчик завершает пару ошибкой
+     * до создания попытки.
+     */
     public function testGate(): void
     {
         config(['runs.keys.openai'=>'probe-key','runs.mode'=>'live']);
@@ -348,7 +383,10 @@ final class RunsTest extends TestCase
         self::assertFalse(DB::table('run_attempts')->where('run_request_id',$id)->exists());
     }
 
-    /** Повтор не забирает первый вызов второй строки. HTTP только через fake. */
+    /**
+     * При лимите в три вызова на две строки подменяем ответы HTTP. Две первые попытки и один повтор
+     * исчерпывают бюджет. Обе пары останавливаются без четвёртой отправки.
+     */
     public function testRetryReserve(): void
     {
         $this->live(3);
@@ -375,7 +413,11 @@ final class RunsTest extends TestCase
             'runs.limit'=>$limit,'runs.quotas.openai.group'=>uniqid()]);
     }
 
-    /** Проверяем свободный ключ, неизменность снимка и ноль без отключения квот. */
+    /**
+     * Лимит меньше числа строк даёт ошибку по схеме и оставляет ключ свободным. Изменение настроек не
+     * меняет снимок. Нулевой лимит снимает потолок повторов по бюджету, проверка конфигурации квот
+     * остаётся.
+     */
     public function testLiveLimits(): void
     {
         $this->live(1);
@@ -399,7 +441,11 @@ final class RunsTest extends TestCase
         self::assertNull($this->post(202,'new')['retry_remaining']);
     }
 
-    /** Проверяем паузу уже выданной пары, независимость заглушки и снятие ручной блокировки. */
+    /**
+     * Подменённый 429 приостанавливает обе внешние пары, заглушка продолжает работу. После паузы
+     * устаревшая доставка не вызывает HTTP. Ошибка оплаты блокирует и следующий замер до ручной
+     * разблокировки.
+     */
     public function testPause(): void
     {
         $this->live(0);
@@ -431,7 +477,10 @@ final class RunsTest extends TestCase
         self::assertSame(4,$this->post(200,'next')['waits'][0]['count']);
     }
 
-    /** Время сдвигаем только в БД, каждый шаг вызывает настоящий обработчик с fake. */
+    /**
+     * Сдвигаем сроки в БД между подменёнными HTTP-ответами. Три 500 и восемь 429 исчерпывают свои
+     * пределы. Смешанная серия доходит до успеха. Учитываем токены каждой попытки, включая ошибки.
+     */
     public function testSeries(): void
     {
         $this->live(0);
@@ -453,7 +502,10 @@ final class RunsTest extends TestCase
         Http::assertSentCount(15);
     }
 
-    /** Сбой INSERT после Redis откатывает счётчик. Повторный захват только после lease. */
+    /**
+     * После выдачи слота Redis вызываем конфликт уникальности при записи попытки. Расход в PostgreSQL
+     * откатывается, слот Redis остаётся занят, HTTP не отправлен.
+     */
     public function testAdmissionRollback(): void
     {
         $this->live(2);
@@ -474,7 +526,11 @@ final class RunsTest extends TestCase
         Http::assertNothingSent();
     }
 
-    /** Подменяем только TIME в тексте Lua, выполняем тот же алгоритм на Redis. */
+    /**
+     * В реальном Redis заменяем только часы Lua. Сверяем ожидание за секунду до освобождения и допуск
+     * ровно через минуту и сутки, в том числе при уменьшении лимита. Проверяем размер и срок жизни
+     * истории.
+     */
     public function testExactWindows(): void
     {
         $redis = Illuminate\Support\Facades\Redis::connection();
@@ -495,7 +551,10 @@ final class RunsTest extends TestCase
         self::assertGreaterThan(86390,$redis->ttl($key));
     }
 
-    /** После ротации группы старый снимок запрещён. Ошибка ключа блокирует только свою область. */
+    /**
+     * Подменённый отказ авторизации блокирует исходную группу. После смены группы старый снимок
+     * получает quota_config без второго HTTP-запроса.
+     */
     public function testScopeChange(): void
     {
         $this->live(2);
@@ -510,7 +569,10 @@ final class RunsTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    /** Потеря процесса после commit не возвращает допуск и не вызывает повтор. */
+    /**
+     * Имитируем потерю процесса после фиксации допуска без реального HTTP. Исход unknown не возвращает
+     * вызов в бюджет и не даёт нового захвата. Неизвестный расход токенов остаётся null.
+     */
     public function testLiveLease(): void
     {
         $this->live(2);

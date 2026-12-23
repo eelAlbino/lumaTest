@@ -42,7 +42,10 @@ final class ProjectsTest extends TestCase
         return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
     }
 
-    /** Сравниваем с независимым примером, заменяя только сгенерированные идентификаторы. */
+    /**
+     * Отправляем пример со словарём и конкурентами. Ответ 201 должен совпасть с эталоном за вычетом
+     * новых ID. В PostgreSQL проверяем роли имён, порядок алиасов и домен бренда.
+     */
     public function testCreate(): void
     {
         $actual = $this->post($this->examples['create']);
@@ -61,14 +64,21 @@ final class ProjectsTest extends TestCase
             ->where('id', $expected['data']['brand']['id'])->where('role', 'brand')->value('domain'));
     }
 
-    /** Второе поле указывает на конфликт с брендом. Проект не должен появиться. */
+    /**
+     * Имя участника конфликтует с брендом. Ожидаем 422 с указанием второго поля по эталону и пустую
+     * таблицу проектов.
+     */
     public function testCollision(): void
     {
         self::assertSame($this->examples['invalid'], $this->post($this->examples['collision'], 422));
         self::assertSame(0, DB::table('projects')->count());
     }
 
-    /** Проверяем типы исходного JSON, защищённые поля, границы и коллизии. */
+    /**
+     * Меняем по одному полю корректного JSON. Проверяем типы, длины, повторы имён, домены с адресами
+     * IP и недопустимыми метками. Отдельно пробуем служебные поля и пропуски обязательных. Каждый
+     * отказ указывает путь ошибки и не создаёт проект.
+     */
     public function testInvalidFields(): void
     {
         $base = $this->examples['create'];
@@ -111,7 +121,11 @@ final class ProjectsTest extends TestCase
         self::assertSame(0, DB::table('projects')->count());
     }
 
-    /** NFC и пробелы не различают участников, а разделители сохраняют смысл. */
+    /**
+     * Составное имя и международный домен сохраняются после нормализации, варианты с другими
+     * разделителями допустимы. Конкурент с тем же доменом в Punycode или именем после NFC получает
+     * 422.
+     */
     public function testUnicode(): void
     {
         $input = [
@@ -127,7 +141,10 @@ final class ProjectsTest extends TestCase
         self::assertArrayHasKey('competitors.0.name', $this->post($input, 422)['errors']);
     }
 
-    /** Каждая запись получает свой проект даже при совпадении всего словаря. */
+    /**
+     * Дважды отправляем один бренд без конкурентов. Пустой список допустим, одинаковый словарь не
+     * объединяет два проекта.
+     */
     public function testBrandOnly(): void
     {
         $input = ['brand' => ['name' => 'A', 'domain' => 'a.example'], 'competitors' => []];
@@ -136,7 +153,10 @@ final class ProjectsTest extends TestCase
         self::assertNotSame($first['id'], $this->post($input)['data']['id']);
     }
 
-    /** На пределе один запрос на проект, по одному на участника и один на весь словарь. */
+    /**
+     * На границе в 50 конкурентов и 20 алиасов у каждого участника ожидаем 51 участника и 1071 имя.
+     * Фиксируем 53 SQL-запроса, чтобы заметить отдельную вставку на каждый алиас.
+     */
     public function testLimits(): void
     {
         $input = ['competitors' => []];
@@ -160,7 +180,11 @@ final class ProjectsTest extends TestCase
     }
 
 
-    /** Отдельные прямые записи без внешней транзакции. Проверяем причину отказа PostgreSQL. */
+    /**
+     * Обходим HTTP и пишем напрямую в два проекта. Дубли должны нарушать уникальность (23505),
+     * неверные роли и пустые значения — CHECK (23514), чужой участник — внешний ключ (23503). Каждая
+     * вставка независима.
+     */
     public function testDatabaseConstraints(): void
     {
         $first = $this->post($this->examples['create'])['data'];
@@ -192,7 +216,10 @@ final class ProjectsTest extends TestCase
         }
     }
 
-    /** Сбой после последней успешной вставки, до commit. Проверяем фактический откат и HTTP 500. */
+    /**
+     * После вставки словаря выбрасываем исключение до commit. Проверяем, что запрос действительно
+     * дошёл до этой точки, клиент получил 500, а все три таблицы остались пустыми.
+     */
     public function testRollback(): void
     {
         $inserted = false;

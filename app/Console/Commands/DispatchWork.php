@@ -61,6 +61,8 @@ final class DispatchWork extends Command
             )
             SELECT id,attempt_no FROM claimed ORDER BY next_dispatch_at,id
             SQL, [$limit]);
+        // Между commit и push возможен сбой. По сроку снова публикуем ту же попытку.
+        // Если первое сообщение всё же дошло, второй захват отсечёт Delivery::reserve.
         foreach ($rows as $row) {
             Queue::push(new ExecuteRequest($row->id,$row->attempt_no));
         }

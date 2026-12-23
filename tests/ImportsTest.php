@@ -59,7 +59,11 @@ final class ImportsTest extends TestCase
         return $json['data'] ?? $json;
     }
 
-    /** Сравнение двух интерфейсов с независимым эталоном SQL. */
+    /**
+     * Один файл с BOM, CRLF, пустыми строками, повтором и текстом «0» передаём через HTTP и CLI. Один
+     * ключ возвращает прежний импорт, смена регистра создаёт второй. Оба сохраняют пробелы и номера
+     * строк, исходник цел. Другие байты под первым ключом дают 409.
+     */
     public function testParity(): void
     {
         $bytes = "\u{feff} A \r\n\u{a0}\t\n0\n\n A ";
@@ -82,7 +86,11 @@ final class ImportsTest extends TestCase
         self::assertSame('idempotency_conflict', $this->send('other', 'Demo', 409)['code']);
     }
 
-    /** Не касаемся Redis. Fake проверяет публикацию только просроченного задания. */
+    /**
+     * Состариваем активную копию и бесхозный файл. Пробная очистка сохраняет сироту, обычная удаляет
+     * только её. CLI не перехватывает импорт. За два прохода диспетчер публикует одно задание в
+     * Queue::fake, после обработки копия удалена.
+     */
     public function testDeliveryAndCleanup(): void
     {
         Illuminate\Support\Facades\Queue::fake();
@@ -105,23 +113,48 @@ final class ImportsTest extends TestCase
         self::assertFileDoesNotExist($path);
     }
 
-    /** Проверяем именно совпадение маршрута, без SQL. */
+    /**
+     * Проверяем обе позиции ID и регистрацию без вызова контроллера.
+     * Для отсутствующей записи ожидаем missing после SQL, для переполнения — 404 до SQL.
+     */
     public function testRange(): void
     {
         $routes = app('router')->getRoutes();
-        foreach (['9223372036854775807'=>true,'9223372036854775808'=>false,'0'=>false] as $id=>$allowed) {
-            foreach (["$id/imports/1", "1/imports/$id"] as $path) {
-                try {
-                    $routes->match(Request::create('/api/projects/'.$path));
-                    self::assertTrue($allowed);
-                } catch (Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
-                    self::assertFalse($allowed);
+        $valid = ['1', '999999999999999999', '1000000000000000000', '9223372036854775806', '9223372036854775807'];
+        $invalid = ['0', '01', '-1', '1a', '9223372036854775808', '9999999999999999999', '10000000000000000000'];
+
+        DB::enableQueryLog();
+        foreach (array_merge($valid, $invalid) as $id) {
+            foreach (['imports', 'runs'] as $resource) {
+                $paths = [['POST', "$id/$resource"], ['GET', "$id/$resource/1"], ['GET', "1/$resource/$id"]];
+                foreach ($paths as [$method, $path]) {
+                    try {
+                        $routes->match(Request::create('/api/projects/'.$path, $method));
+                        $matched = true;
+                    } catch (Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+                        $matched = false;
+                    }
+                    self::assertSame(in_array($id, $valid, true), $matched, "$method $path");
                 }
             }
         }
+
+        $base = "/api/projects/$this->project/imports/";
+        $request = Request::create($base.'9223372036854775808', server: ['HTTP_ACCEPT'=>'application/json']);
+        $overflow = $this->http->handle($request);
+        self::assertSame(404, $overflow->getStatusCode());
+        self::assertObjectNotHasProperty('code', json_decode($overflow->getContent(), flags: JSON_THROW_ON_ERROR));
+        self::assertSame([], DB::getQueryLog());
+        $missing = $this->http->handle(Request::create($base.'9223372036854775807'));
+        $this->checkError($missing, 'imports/{import}', 'get', 404, 'missing');
+        self::assertNotEmpty(DB::getQueryLog());
     }
 
-    /** Границы считаются в байтах. Сравниваем ошибки CLI и HTTP, включая терминальный повтор. */
+    /**
+     * Для HTTP и CLI сверяем код и номер строки. Пустой файл, неверный UTF-8, NUL, лишний BOM и
+     * одиночный CR отклоняются. Лимит 16 384 байта проверяем с CRLF и без него. При ошибке на строке
+     * 502 остаётся только первая пачка. Повтор POST сохраняет итоговый статус.
+     */
     public function testContent(): void
     {
         $cases = [['','empty',null], [" \n\t",'empty',null], ["a\n\xff",'encoding',2],
@@ -153,7 +186,10 @@ final class ImportsTest extends TestCase
         }
     }
 
-    /** Отсутствие файла моделируем удалением только служебной тестовой копии. */
+    /**
+     * Удаляем служебную копию и сдвигаем время в PostgreSQL. Немедленная повторная доставка не
+     * удваивает счётчик. После третьего сбоя импорт получает ошибку storage.
+     */
     public function testStorageFailure(): void
     {
         $row = $this->send('ok','retry',202);
@@ -169,7 +205,10 @@ final class ImportsTest extends TestCase
         self::assertSame('storage', $query->first()->error_code);
     }
 
-    /** Отказ после commit захвата. Доставляем только повторную публикацию. */
+    /**
+     * Подмена очереди отклоняет push после фиксации захвата. Диспетчер сообщает о сбое, в БД остаётся
+     * будущий срок. После его истечения тот же ID снова попадает в очередь.
+     */
     public function testLostPublication(): void
     {
         $row = $this->send("ok\n", 'lost', 202);
@@ -189,7 +228,10 @@ final class ImportsTest extends TestCase
         (new ProcessImport($row['id']))->handle();
     }
 
-    /** Проверяем форму и изоляцию до занятия ключа. */
+    /**
+     * Пустой ключ, пробел, перевод строки, превышение 128 символов и запрос без файла дают 422 без
+     * регистрации. Ключ предельной длины проходит, чужой проект получает missing.
+     */
     public function testValidation(): void
     {
         foreach (['','bad key',"a\n",str_repeat('a',129)] as $key) {
@@ -205,7 +247,10 @@ final class ImportsTest extends TestCase
         (new ProcessImport($item['id']))->handle();
     }
 
-    /** Подменяем ошибки загрузки PHP без заполнения диска или отправки большого файла. */
+    /**
+     * Подставляем коды PHP для превышения размера и ошибки записи. Ожидаем 413 и 503 по схеме без
+     * заполнения диска. С исправным файлом у отсутствующего проекта получаем 404.
+     */
     public function testUploadErrors(): void
     {
         foreach ([UPLOAD_ERR_INI_SIZE=>[413,'large'], UPLOAD_ERR_CANT_WRITE=>[503,'storage']] as $error => [$status,$code]) {
@@ -217,7 +262,10 @@ final class ImportsTest extends TestCase
         $this->send('ok','Demo',404);
     }
 
-    /** Проверка размера тела выполняется до выбора маршрута, даже для GET. */
+    /**
+     * Завышаем Content-Length без передачи большого тела. Даже GET состояния и готовности должен
+     * вернуть ту же ошибку 413, что и POST, до работы контроллера.
+     */
     public function testGlobalSizeLimit(): void
     {
         $base = "/api/projects/$this->project";
@@ -231,7 +279,10 @@ final class ImportsTest extends TestCase
         }
     }
 
-    /** Искусственный сбой после INSERT, до фиксации позиции. Следующая попытка должна начать с нуля. */
+    /**
+     * После INSERT прерываем пачку исключением. Строки, смещение и счётчики прогресса откатываются
+     * вместе. После паузы две доставки дают один результат из двух строк и одного пропуска.
+     */
     public function testRetryAfterRollback(): void
     {
         $row = $this->send("a\n\nb", 'rollback', 202);

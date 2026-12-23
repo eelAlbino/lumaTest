@@ -20,6 +20,8 @@ final readonly class Retry
             ($rate || $server) && $seconds===-1 => 'retry_after_overflow',
             default => null,
         };
+        // Чередование 429 и 5xx не обнуляет счётчики. Таймаут не подтверждает
+        // отказ провайдера, поэтому повтор мог бы оплатить одну генерацию дважды.
         $this->again = !$this->block && (($rate && $rates<7) || ($server && $servers<2));
         $minimum = $rate ? max(1,$seconds ?? min(300,5 * 2**$rates)) : max($servers ? 20 : 5,$seconds ?? 0);
         $this->delay = ($rate || $server) && !$this->block ? $minimum*1000+$jitter : 0;

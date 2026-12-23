@@ -1,5 +1,11 @@
 <?php
 
+/**
+ * Ручная проверка с SIGKILL и настоящим возвратом сообщений Redis в luma_test.
+ * До допуска диспетчер восстанавливает работу, после приёма остаётся unknown без ответа.
+ * В обоих случаях ждём один приём и запись о сбое доставки по UUID без тестовых маркеров.
+ */
+
 use App\Providers\Access;
 use App\Runs\Delivery;
 use App\Runs\ExecuteRequest;

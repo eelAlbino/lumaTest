@@ -10,6 +10,8 @@ final class RunProgress
     /** Возвращает поля публичного контракта или null для отсутствующего и чужого ID. */
     public function __invoke(int $project, int $id): ?array
     {
+        // Учитываем и неуспешные внешние попытки. Сумма известных токенов при
+        // incomplete > 0 неполная, отсутствие данных нельзя считать нулевой стоимостью.
         $row = DB::selectOne(<<<'SQL'
             SELECT r.id,r.project_id,r.import_id,r.mode,r.expected,r.live_limit,r.first_used,r.retry_used,
                 CASE WHEN r.live_limit>0 THEN r.live_limit-r.expected/2-r.retry_used END retry_remaining,

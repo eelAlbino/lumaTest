@@ -44,3 +44,17 @@ try {
 } catch (RuntimeException $e) {
     check('parse', $e->getMessage(), 'failure');
 }
+
+// В синтетическом словаре есть также вложенный конкурент. Сверяем основание
+// каждого попадания, чтобы ложное основное имя не скрыло алиас или ссылку.
+$air = new App\Parser\AnswerParser(prepare(fixture('projects.json')['projects']['air']['participants']));
+$weather = fixture('weather.json');
+foreach ($weather['forecast'] as $forecast) {
+    check([], $air->parse($forecast)['mentions'], $forecast);
+    foreach ([$forecast.' '.$weather['airline'], $weather['airline'].' '.$forecast] as $text) {
+        check(['north'=>['name'=>'north-0','host'=>null]], $air->parse($text)['mentions'], $text);
+    }
+}
+foreach ($weather['cases'] as [$text, $expected]) {
+    check($expected, $air->parse($text)['mentions'], $text);
+}

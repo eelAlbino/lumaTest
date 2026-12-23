@@ -136,7 +136,7 @@ final class ReportTest extends TestCase
         return (new RegisterRun())($this->project,$import,uniqid())[0];
     }
 
-    /** Метки будущей версии и ошибки переразбора имитируем после записи фактов версии 1. */
+    /** Версии из фикстуры и ошибки переразбора задаём после записи фактов текущим парсером. */
     private function answer(int $id,array $item,array $parse,ParseAnswer $parser): void
     {
         $state = $item['state'] ?? 'succeeded';

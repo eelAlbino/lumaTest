@@ -53,7 +53,7 @@ check(['https://a.org', 'https://b.org'], array_keys($p->parse('https://a.org,ht
 check(['https://a.org/a_(b)'], array_keys($p->parse('(https://a.org/a_(b)).')['sources']), 'balanced');
 check(null, $parsers['air']->parse(fixture('pairs.json')[0][1].' sever-veter.ru')['mentions']['north']['name'], 'independent');
 check('plus-1', $p->parse('Code Plus')['mentions']['plus']['name'], 'alias');
-check(1, $p->parse('')['version'], 'version');
+check(2, $p->parse('')['version'], 'version');
 check([1], array_keys((new AnswerParser([[2,'y.org',2,'b c',true],[1,'x.org',1,'a b',true]]))->parse('a b c')['mentions']), 'tie');
 
 // Ранний алиас короче позднего. Повтор URL в метаданных сохраняет оба канала.

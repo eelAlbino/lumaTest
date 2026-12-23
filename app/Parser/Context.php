@@ -12,7 +12,7 @@ final class Context
     {
         static $rules;
 
-        return $rules ??= json_decode(file_get_contents(__DIR__.'/../../resources/parser/v1.json'),
+        return $rules ??= json_decode(file_get_contents(__DIR__.'/../../resources/parser/v'.AnswerParser::VERSION.'.json'),
             true, flags: JSON_THROW_ON_ERROR);
     }
 

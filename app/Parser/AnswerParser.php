@@ -8,7 +8,7 @@ use RuntimeException;
 /** Подготовленный словарь одного проекта. Между ответами факты не сохраняются. */
 final class AnswerParser
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private array $domains = [];
     private array $variants = [];

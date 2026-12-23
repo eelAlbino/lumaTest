@@ -1,0 +1,172 @@
+[
+  {
+    "id": 1,
+    "industry": "Текстиль",
+    "participants": [
+      {
+        "id": 11,
+        "role": "brand",
+        "name": "Лён",
+        "domain": "xn--k1ae3d.example",
+        "aliases": [
+          "Lën",
+          "Лён-Арт"
+        ]
+      },
+      {
+        "id": 12,
+        "role": "competitor",
+        "name": "Лён Студио",
+        "domain": "studio.xn--k1ae3d.example",
+        "aliases": [
+          "LS Home"
+        ]
+      },
+      {
+        "id": 13,
+        "role": "competitor",
+        "name": "Нитье",
+        "domain": "nitye.example",
+        "aliases": [
+          "Нитье+"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "industry": "Гостиницы",
+    "participants": [
+      {
+        "id": 21,
+        "role": "brand",
+        "name": "Прибой",
+        "domain": "surf.example",
+        "aliases": [
+          "Priboy",
+          "Пр. Отель"
+        ]
+      },
+      {
+        "id": 22,
+        "role": "competitor",
+        "name": "Тихий Прибой",
+        "domain": "quiet.surf.example",
+        "aliases": [
+          "Quiet Inn"
+        ]
+      },
+      {
+        "id": 23,
+        "role": "competitor",
+        "name": "Лазурика",
+        "domain": "laz.example",
+        "aliases": [
+          "Lazurika"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "industry": "Облачные сервисы",
+    "participants": [
+      {
+        "id": 31,
+        "role": "brand",
+        "name": "Пик",
+        "domain": "peak.example",
+        "aliases": [
+          "PeakIO",
+          "Пик#"
+        ]
+      },
+      {
+        "id": 32,
+        "role": "competitor",
+        "name": "Пик Дата",
+        "domain": "data.peak.example",
+        "aliases": [
+          "PK Data"
+        ]
+      },
+      {
+        "id": 33,
+        "role": "competitor",
+        "name": "Хостекс",
+        "domain": "hx.example",
+        "aliases": [
+          "HX+"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "industry": "Музыкальные школы",
+    "participants": [
+      {
+        "id": 41,
+        "role": "brand",
+        "name": "Такт",
+        "domain": "takt.example",
+        "aliases": [
+          "TaktLab",
+          "Т. Лаб"
+        ]
+      },
+      {
+        "id": 42,
+        "role": "competitor",
+        "name": "Первый Такт",
+        "domain": "first.takt.example",
+        "aliases": [
+          "UnoBeat"
+        ]
+      },
+      {
+        "id": 43,
+        "role": "competitor",
+        "name": "Сольвей",
+        "domain": "sol.example",
+        "aliases": [
+          "Solway"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "industry": "Фотопечать",
+    "participants": [
+      {
+        "id": 51,
+        "role": "brand",
+        "name": "Кадр",
+        "domain": "frame.example",
+        "aliases": [
+          "Kadr24",
+          "Кадр-М"
+        ]
+      },
+      {
+        "id": 52,
+        "role": "competitor",
+        "name": "Кадр Плюс",
+        "domain": "plus.frame.example",
+        "aliases": [
+          "Frame Plus"
+        ]
+      },
+      {
+        "id": 53,
+        "role": "competitor",
+        "name": "Фотель",
+        "domain": "ft.example",
+        "aliases": [
+          "Fotel"
+        ]
+      }
+    ]
+  }
+]

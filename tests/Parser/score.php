@@ -14,37 +14,39 @@ function counts(array $expected, array $found): array
         count(array_diff($expected, $found))];
 }
 
-/** Проценты по суммарным счётчикам, null при отсутствии знаменателя. */
+/** Доли по суммарным счётчикам, null при отсутствии знаменателя. */
 function metrics(int $tp, int $fp, int $fn): array
 {
-    $rate = fn ($n, $d) => $d ? round(100 * $n / $d, 2) : null;
+    $rate = fn ($n, $d) => $d ? $n / $d : null;
 
     return [$tp, $fp, $fn, $rate($tp, $tp + $fp), $rate($tp, $tp + $fn), $rate(2 * $tp, 2 * $tp + $fp + $fn)];
 }
 
-check([3,1,2,75.0,60.0,66.67], metrics(...counts([1,2,3,4,5], [1,2,3,3,6])), 'micro');
-check([0,0,0,null,null,null], metrics(...counts([], [])), 'empty');
-
-/** Сравниваем только после вызова, эталон в парсер не передаётся. */
-function evaluate(array $projects, iterable $lines): array
+/** Одна запись на ответ. Категории считаем из тех же предсказаний без повторного разбора. */
+function summarize(array $samples, bool $split = true): array
 {
-    $totals = $exact = $errors = [];
+    if (!$samples) {
+        throw new UnexpectedValueException('empty');
+    }
+    $totals = $exact = $errors = $categories = $seen = [];
     $size = $complete = 0;
-    foreach ($lines as $line) {
-        $row = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
-        $key = $row['project'];
-        $project = $projects[$key];
-        $brand = [$project['brand']];
-        $parser = $parsers[$key] ??= new AnswerParser(prepare($project['participants']));
-        $result = $parser->parse($row['text'], $row['metadata_urls']);
-        $found = array_keys($result['mentions']);
+    foreach ($samples as $row) {
+        if (isset($seen[$row['id']])) {
+            throw new UnexpectedValueException($row['id']);
+        }
+        $seen[$row['id']] = true;
+        if ($split) {
+            $categories[$row['category']][] = $row;
+        }
+        $brand = [$row['brand']];
+        $found = array_unique($row['found']);
         $expected = $row['expected_mentions'];
         $size++;
         foreach ([
             'brand' => [array_intersect($expected, $brand), array_intersect($found, $brand)],
             'others' => [array_diff($expected, $brand), array_diff($found, $brand)],
             'mentions' => [$expected, $found],
-            'hosts' => [$row['expected_hosts'], array_column($result['sources'], 'host')],
+            'hosts' => [$row['expected_hosts'], array_unique($row['hosts'])],
         ] as $group => [$truth, $actual]) {
             $delta = counts($truth, $actual);
             foreach ($delta as $i => $value) {
@@ -62,5 +64,51 @@ function evaluate(array $projects, iterable $lines): array
         $totals[$group] = [...metrics(...$values), $exact[$group]];
     }
 
-    return compact('size', 'totals', 'complete', 'errors');
+    foreach ($categories as $name => $items) {
+        $categories[$name] = summarize($items, false);
+    }
+    $visibility_pp = 100 * ($totals['brand'][1] - $totals['brand'][2]) / $size;
+
+    return compact('size', 'totals', 'complete', 'errors', 'visibility_pp', 'categories');
+}
+
+
+/**
+ * Готовит словарь один раз на проект. Эталон не передаётся ни одному алгоритму.
+ * Внешний адаптер возвращает пару списков (ID, хосты). Время только вокруг parse, в нс.
+ */
+function evaluate(array $projects, iterable $lines, ?callable $baseline = null, ?array &$times = null): array
+{
+    $samples = $parsers = [];
+    foreach ($lines as $line) {
+        $row = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+        $key = $row['project'] ?? $row['project_id'];
+        $project = $projects[$key] ?? throw new UnexpectedValueException($row['id']);
+        $participants = $project['participants'];
+        $expected = $row['expected_mentions'] ?? $row['expected_participant_ids'];
+        $text = $row['text'];
+        $urls = $row['metadata_urls'];
+        if ($baseline) {
+            [$found, $hosts] = $baseline($text, $participants, $urls);
+        } else {
+            $parser = $parsers[$key] ??= new AnswerParser(prepare($participants));
+            $start = hrtime(true);
+            $result = $parser->parse($text, $urls);
+            if ($times !== null) {
+                $times[] = hrtime(true) - $start;
+            }
+            $found = array_keys($result['mentions']);
+            $hosts = array_column($result['sources'], 'host');
+        }
+        foreach ([$project['brand'], ...$expected, ...$found] as $id) {
+            if (!in_array($id, array_column($participants, 'id'), true)) {
+                throw new UnexpectedValueException($row['id']);
+            }
+        }
+        $samples[] = ['id'=>$row['id'], 'category'=>$row['category'], 'brand'=>$project['brand'],
+            'expected_mentions'=>$expected, 'expected_hosts'=>$row['expected_hosts'],
+            'found'=>$found, 'hosts'=>$hosts];
+    }
+
+    return summarize($samples);
 }

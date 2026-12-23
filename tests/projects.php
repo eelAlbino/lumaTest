@@ -1,7 +1,7 @@
 <?php
 
 /**
- * CI через настоящий HTTP создаёт проект, отправляет файлы и ждёт worker Redis.
+ * CI сразу после Compose, до ручных миграций, через настоящий HTTP создаёт проект, отправляет файлы и ждёт worker Redis.
  * Повтор возвращает прежний ID и Location, конфликт не меняет выбранный импорт.
  * Проверяем схемы OpenAPI и завершение шести пар в каждом из двух замеров. Созданные данные остаются в БД.
  */
@@ -263,7 +263,8 @@ foreach ([[$runId,0,0], [null,1,0.3333]] as [$target,$hits,$visibility]) {
         }
     } while ($result->data->summary->is_partial);
     $primary = $result->data->providers[0];
-    if ($primary->analyzed !== 3 || $primary->brand_hits !== $hits || $primary->visibility !== $visibility) {
+    if ($result->data->summary->analyzed !== 6
+        || $primary->analyzed !== 3 || $primary->brand_hits !== $hits || $primary->visibility !== $visibility) {
         throw new LogicException($messages['body']);
     }
 }

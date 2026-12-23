@@ -18,10 +18,11 @@
 |---|---|---|---|
 | Словарь | [Проект с алиасами](ProjectsTest.php#L49) и [без конкурентов](ProjectsTest.php#L148) | [Коллизия](ProjectsTest.php#L71), [типы и лишние поля](ProjectsTest.php#L82), [NFC и домены](ProjectsTest.php#L129) | [Поля](../app/Http/ProjectRequest.php), [нормализация](../app/Projects/Dictionary.php) |
 | Целостность | [1071 имя за 53 запроса](ProjectsTest.php#L160) | [Прямая запись в БД](ProjectsTest.php#L188), [откат после вставки](ProjectsTest.php#L223) | [Создание проекта](../app/Projects/CreateProject.php) |
-| ID в URL | [Проверка диапазона](ImportsTest.php#L120) и [максимум bigint в SQL](ImportsTest.php#L152) | [Переполнение даёт 404 без SQL](ImportsTest.php#L147) | [Маршруты](../routes/api.php), [диапазон](../app/Http/PositiveBigint.php) |
-| Регистрация файла | [Один ключ через HTTP и CLI](ImportsTest.php#L67) | [Неверный ключ и чужой проект](ImportsTest.php#L239), [сбой загрузки](ImportsTest.php#L258), [размер тела](ImportsTest.php#L273) | [Контроллер](../app/Http/ImportController.php), [регистрация](../app/Imports/RegisterImport.php) |
-| Чтение пачки | [Пробелы, повторы и строка «0»](ImportsTest.php#L67) | [Ошибка на строке 502](ImportsTest.php#L162), [откат позиции](ImportsTest.php#L290), [потеря копии](ImportsTest.php#L197) | [Чтение и фиксация](../app/Imports/ImportBatch.php) |
-| Доставка | [Очистка сохраняет активный файл](ImportsTest.php#L94) | [Сбой публикации после commit](ImportsTest.php#L216) | [Диспетчер](../app/Console/Commands/DispatchWork.php), [очистка](../app/Console/Commands/CleanImports.php) |
+| ID в URL | [Проверка диапазона](ImportsTest.php#L120) и [максимум bigint в SQL](ImportsTest.php#L148) | [Переполнение даёт 404 без SQL](ImportsTest.php#L143) | [Маршруты](../routes/api.php), [диапазон](../app/Http/PositiveBigint.php) |
+| Регистрация файла | [Один ключ через HTTP и CLI](ImportsTest.php#L67) | [Неверный ключ и чужой проект](ImportsTest.php#L237), [сбой загрузки](ImportsTest.php#L256), [размер тела](ImportsTest.php#L271) | [Контроллер](../app/Http/ImportController.php), [регистрация](../app/Imports/RegisterImport.php) |
+| Размер строки TXT | [До 16 384 байт UTF-8 через HTTP и CLI](ImportsTest.php#L158) | [16 385 байт](ImportsTest.php#L163), [неверный лимит в POST импорта](OpenApiTest.php#L190) | [Подсчёт байтов](../app/Imports/ImportBatch.php#L74), [описание POST](../public/openapi.json#L11) |
+| Чтение пачки | [Пробелы, повторы и строка «0»](ImportsTest.php#L67) | [Ошибка на строке 502](ImportsTest.php#L162), [откат позиции](ImportsTest.php#L288), [потеря копии](ImportsTest.php#L195) | [Чтение и фиксация](../app/Imports/ImportBatch.php) |
+| Доставка | [Очистка сохраняет активный файл](ImportsTest.php#L94) | [Сбой публикации после commit](ImportsTest.php#L214) | [Диспетчер](../app/Console/Commands/DispatchWork.php), [очистка](../app/Console/Commands/CleanImports.php) |
 
 В тестах импорта диск и PostgreSQL настоящие. Загрузку файла имитирует UploadedFile, обработчик вызывается напрямую. Подмена очереди позволяет увидеть публикацию даже при отсутствии worker.
 

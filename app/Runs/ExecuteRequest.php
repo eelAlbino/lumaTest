@@ -2,6 +2,10 @@
 
 namespace App\Runs;
 
+use App\Providers\Gemini;
+use App\Providers\OpenAI;
+use App\Providers\Result;
+use App\Providers\Stub;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Throwable;
 
@@ -18,22 +22,20 @@ final class ExecuteRequest implements ShouldQueue
             return;
         }
         $start = hrtime(true);
-        $answer = null;
-        $outcome = 'failed';
-        if (config('runs.mode') === 'offline' && $input->mode === 'offline' && $input->synthetic) {
-            try {
-                $answer = $executor->send($input);
-                $outcome = 'succeeded';
-            } catch (Throwable) {
-                $outcome = 'unknown';
-            }
+        try {
+            $adapter = $input->mode==='offline' ? $executor : match ($input->provider) {
+                'stub'=>app(Stub::class), 'openai'=>new OpenAI(), 'gemini'=>new Gemini(),
+            };
+            $result = $adapter->send($input);
+        } catch (Throwable) {
+            $result = new Result('uncertain_result');
         }
         $ms = intdiv(hrtime(true)-$start,1_000_000);
         if ($ms >= $input->timeout_seconds * 1000) {
-            $outcome = 'unknown';
+            $result->fail('timeout');
         }
         try {
-            $delivery->finish($this->id,$this->no,$owner,$outcome,$ms,$answer);
+            $delivery->finish($this->id,$this->no,$owner,$ms,$result);
         } catch (Throwable) {
             // QueryException может включать текст ответа в параметры SQL.
             throw new \RuntimeException((require resource_path('runs.ru.php'))['save_failed']);

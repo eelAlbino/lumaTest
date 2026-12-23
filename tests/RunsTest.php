@@ -126,7 +126,7 @@ final class RunsTest extends TestCase
         self::assertNull($delivery->reserve($id,1));
         $rows->update(['lease_until'=>DB::raw('now()')]);
         $delivery->recover();
-        $delivery->finish($id,1,$owner,'succeeded',10,'late');
+        $delivery->finish($id,1,$owner,10,new \App\Providers\Result(messages:['late']));
         self::assertSame(1,$this->post(200)['unknown']);
         self::assertSame('unknown',DB::table('run_attempts')->where('run_request_id',$id)->value('outcome'));
         self::assertFalse(DB::table('answers')->where('run_request_id',$id)->exists());
@@ -141,7 +141,7 @@ final class RunsTest extends TestCase
         $owner = $delivery->reserve($id,1);
         $delivery->begin($id,1,$owner);
         try {
-            $delivery->finish($id,1,$owner,'succeeded',2,null);
+            $delivery->finish($id,1,$owner,2,new \App\Providers\Result());
             self::fail();
         } catch (Illuminate\Database\QueryException $e) {
             self::assertSame('23502',$e->getCode());
@@ -162,7 +162,7 @@ final class RunsTest extends TestCase
         self::assertSame($run,$this->post(200));
         $executor = new class extends Offline {
             public int $calls = 0;
-            public function send(object $input): string
+            public function send(object $input): \App\Providers\Result
             {
                 $this->calls++;
                 throw new RuntimeException();
@@ -198,6 +198,22 @@ final class RunsTest extends TestCase
                 self::assertSame('23503',$e->getCode());
             }
         }
+    }
+
+    /** Запрет исполнения не расходует попытку даже с заполненным ключом. */
+    public function testGate(): void
+    {
+        config(['runs.keys.openai'=>'probe-key','runs.mode'=>'live']);
+        $this->post(503);
+        config(['runs.mode'=>'offline','runs.max_tokens'=>0]);
+        $this->post(503);
+        config(['runs.max_tokens'=>100]);
+        $run = $this->post(202);
+        $id = DB::table('run_requests')->where('run_id',$run['id'])->value('id');
+        config(['runs.mode'=>'live']);
+        (new ExecuteRequest($id,1))->handle(new Delivery(),new Offline());
+        self::assertSame(1,$this->post(200)['failed']);
+        self::assertFalse(DB::table('run_attempts')->where('run_request_id',$id)->exists());
     }
 
     protected function tearDown(): void

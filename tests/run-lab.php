@@ -92,7 +92,7 @@ final class LabDelivery extends Delivery
 final class LabOffline extends Offline
 {
     /** Наблюдатель с отдельной от финализации фиксацией. */
-    public function send(object $input): string
+    public function send(object $input): \App\Providers\Result
     {
         verify(DB::transactionLevel()===0);
         DB::insert('insert into lab_calls(request_id,pid,provider) values (?,?,?)',[LabDelivery::$current,getmypid(),$input->provider]);

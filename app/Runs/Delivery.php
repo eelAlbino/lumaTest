@@ -2,6 +2,8 @@
 
 namespace App\Runs;
 
+use App\Providers\Access;
+use App\Providers\Result;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -23,28 +25,36 @@ class Delivery
     {
         return DB::transaction(function () use ($id,$no,$owner) {
             $input = DB::selectOne(<<<'SQL'
-                UPDATE run_requests q SET status='in_flight',lease_until=clock_timestamp()+interval '60 seconds'
-                FROM run_providers s, prompts p, runs r
+                SELECT p.content,p.line_number,r.project_id,r.mode,s.*
+                FROM run_requests q JOIN runs r ON r.id=q.run_id JOIN prompts p ON p.id=q.prompt_id
+                JOIN run_providers s ON s.run_id=q.run_id AND s.provider=q.provider
                 WHERE q.id=? AND q.attempt_no=? AND q.owner=? AND q.status='reserved'
-                    AND q.lease_until>clock_timestamp() AND p.id=q.prompt_id AND r.id=q.run_id
-                    AND s.run_id=q.run_id AND s.provider=q.provider
-                RETURNING p.content,r.mode,s.provider,s.model,s.synthetic,s.timeout_seconds
+                    AND q.lease_until>clock_timestamp() FOR UPDATE OF q
                 SQL, [$id,$no,$owner]);
-            if ($input) {
-                DB::insert('INSERT INTO run_attempts(run_request_id,attempt_no) VALUES (?,?)', [$id,$no]);
+            if (!$input) {
+                return null;
             }
+            if (!app(Access::class)->allows($input)) {
+                DB::update("UPDATE run_requests SET status='failed',error_code='execution_blocked',
+                    owner=null,lease_until=null WHERE id=? AND lease_until>clock_timestamp()",[$id]);
+                return null;
+            }
+            if (!DB::update("UPDATE run_requests SET status='in_flight',lease_until=clock_timestamp()+interval '60 seconds'
+                WHERE id=? AND lease_until>clock_timestamp()",[$id])) {
+                return null;
+            }
+            DB::insert('INSERT INTO run_attempts(run_request_id,attempt_no) VALUES (?,?)', [$id,$no]);
             return $input;
         });
     }
 
     /** Атомарно закрываем попытку и сохраняем ответ. Длительность вызова в мс. */
-    public function finish(int $id, int $no, string $owner, string $outcome, int $ms, ?string $answer = null): void
+    public function finish(int $id, int $no, string $owner, int $ms, Result $result): void
     {
-        DB::transaction(function () use ($id,$no,$owner,$outcome,$ms,$answer) {
-            $error = match ($outcome) {
-                'succeeded'=>null,
-                'failed'=>'execution_blocked',
-                'unknown'=>'uncertain_result',
+        DB::transaction(function () use ($id,$no,$owner,$ms,$result) {
+            $error = $result->error;
+            $outcome = match ($result->category()) {
+                null=>'succeeded', 'unknown'=>'unknown', default=>'failed',
             };
             $won = DB::update(<<<'SQL'
                 UPDATE run_requests SET status=?,error_code=?,owner=null,lease_until=null
@@ -53,12 +63,20 @@ class Delivery
             if (!$won) {
                 return;
             }
-            DB::update(<<<'SQL'
-                UPDATE run_attempts SET outcome=?,finished_at=clock_timestamp(),duration_ms=?
-                WHERE run_request_id=? AND attempt_no=?
-                SQL, [$outcome,$ms,$id,$no]);
-            if ($outcome === 'succeeded') {
-                DB::insert('INSERT INTO answers(run_request_id,content,synthetic) VALUES (?,?,true)', [$id,$answer]);
+            DB::table('run_attempts')->where('run_request_id',$id)->where('attempt_no',$no)->update([
+                'outcome'=>$outcome, 'finished_at'=>DB::raw('clock_timestamp()'), 'duration_ms'=>$ms,
+                'error_code'=>$error, 'error_class'=>$result->category(), 'http_status'=>$result->status,
+                'request_id'=>$result->requestId, 'response_id'=>$result->responseId, 'actual_model'=>$result->model,
+                'retry_after_seconds'=>$result->retrySeconds,
+                'usage'=>$result->usage===null ? null : json_encode($result->usage,JSON_THROW_ON_ERROR),
+            ]);
+            if ($outcome==='succeeded') {
+                DB::insert(<<<'SQL'
+                    INSERT INTO answers(run_request_id,content,synthetic,messages,sources)
+                    SELECT q.id,?,s.synthetic,?,? FROM run_requests q
+                    JOIN run_providers s ON s.run_id=q.run_id AND s.provider=q.provider WHERE q.id=?
+                    SQL, [$result->messages ? implode("\n",$result->messages) : null,
+                        json_encode($result->messages,JSON_THROW_ON_ERROR),json_encode($result->sources,JSON_THROW_ON_ERROR),$id]);
             }
         });
     }
@@ -76,7 +94,7 @@ class Delivery
                     error_code=CASE WHEN status='in_flight' THEN 'lease_expired' END
                 FROM expired WHERE q.id=expired.id RETURNING q.id,q.attempt_no,q.status
             )
-            UPDATE run_attempts a SET outcome='unknown',finished_at=clock_timestamp()
+            UPDATE run_attempts a SET outcome='unknown',error_class='unknown',error_code='lease_expired',finished_at=clock_timestamp()
             FROM recovered r WHERE r.status='unknown' AND a.run_request_id=r.id AND a.attempt_no=r.attempt_no
             SQL);
     }

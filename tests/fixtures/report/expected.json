@@ -1,0 +1,321 @@
+{
+  "control": {
+    "summary": {
+      "expected": 16,
+      "pending": 1,
+      "in_progress": 0,
+      "succeeded": 13,
+      "failed": 1,
+      "unknown": 1,
+      "analyzed": 12,
+      "unparsed": 0,
+      "parse_failed": 1,
+      "reparse_failed": 0,
+      "is_partial": true,
+      "has_gaps": true,
+      "errors": {"total":2,"failed":1,"parse_failed":1},
+      "parser_versions": {"v1":4,"v2":8},
+      "mixed_parser_versions": true
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":8,"analyzed":4,"brand_hits":2,"visibility":0.5,"coverage":0.5},
+      {"provider":"stub","synthetic":true,"expected":8,"analyzed":8,"brand_hits":8,"visibility":1,"coverage":1}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 8,
+      "analyzed": 4,
+      "coverage": 0.5,
+      "parser_versions": {"v1":4},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [
+      {"id":102,"name":"А","answers":2,"visibility":0.5},
+      {"id":103,"name":"Б","answers":1,"visibility":0.25}
+    ],
+    "top_domains": [
+      {"host":"mayak.example","answers":2,"answer_share":0.5},
+      {"host":"news.example","answers":2,"answer_share":0.5}
+    ]
+  },
+  "empty": {
+    "summary": {
+      "expected": 2,
+      "pending": 2,
+      "in_progress": 0,
+      "succeeded": 0,
+      "failed": 0,
+      "unknown": 0,
+      "analyzed": 0,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": true,
+      "has_gaps": true,
+      "errors": {"total":0,"failed":0,"parse_failed":0},
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0},
+      {"provider":"stub","synthetic":true,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 1,
+      "analyzed": 0,
+      "coverage": 0,
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [],
+    "top_domains": []
+  },
+  "syntheticOnly": {
+    "summary": {
+      "expected": 2,
+      "pending": 0,
+      "in_progress": 0,
+      "succeeded": 1,
+      "failed": 1,
+      "unknown": 0,
+      "analyzed": 1,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": false,
+      "has_gaps": true,
+      "errors": {"total":1,"failed":1,"parse_failed":0},
+      "parser_versions": {"v2":1},
+      "mixed_parser_versions": false
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0},
+      {"provider":"stub","synthetic":true,"expected":1,"analyzed":1,"brand_hits":1,"visibility":1,"coverage":1}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 1,
+      "analyzed": 0,
+      "coverage": 0,
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [],
+    "top_domains": []
+  },
+  "errors": {
+    "summary": {
+      "expected": 2,
+      "pending": 0,
+      "in_progress": 0,
+      "succeeded": 0,
+      "failed": 2,
+      "unknown": 0,
+      "analyzed": 0,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": false,
+      "has_gaps": true,
+      "errors": {"total":2,"failed":2,"parse_failed":0},
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0},
+      {"provider":"stub","synthetic":true,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 1,
+      "analyzed": 0,
+      "coverage": 0,
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [],
+    "top_domains": []
+  },
+  "unknown": {
+    "summary": {
+      "expected": 2,
+      "pending": 0,
+      "in_progress": 0,
+      "succeeded": 0,
+      "failed": 0,
+      "unknown": 2,
+      "analyzed": 0,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": false,
+      "has_gaps": true,
+      "errors": {"total":0,"failed":0,"parse_failed":0},
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0},
+      {"provider":"stub","synthetic":true,"expected":1,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 1,
+      "analyzed": 0,
+      "coverage": 0,
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [],
+    "top_domains": []
+  },
+  "zero": {
+    "summary": {
+      "expected": 6,
+      "pending": 0,
+      "in_progress": 0,
+      "succeeded": 6,
+      "failed": 0,
+      "unknown": 0,
+      "analyzed": 6,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": false,
+      "has_gaps": false,
+      "errors": {"total":0,"failed":0,"parse_failed":0},
+      "parser_versions": {"v1":3,"v2":3},
+      "mixed_parser_versions": true
+    },
+    "providers": [
+      {"provider":"openai","synthetic":true,"expected":3,"analyzed":3,"brand_hits":0,"visibility":0,"coverage":1},
+      {"provider":"stub","synthetic":true,"expected":3,"analyzed":3,"brand_hits":0,"visibility":0,"coverage":1}
+    ],
+    "ranking_scope": {
+      "providers": ["openai","stub"],
+      "synthetic": true,
+      "expected": 6,
+      "analyzed": 6,
+      "coverage": 1,
+      "parser_versions": {"v1":3,"v2":3},
+      "mixed_parser_versions": true
+    },
+    "top_competitors": [
+      {"id":102,"name":"А","answers":3,"visibility":0.5},
+      {"id":103,"name":"Б","answers":3,"visibility":0.5}
+    ],
+    "top_domains": [
+      {"host":"sub.news.example","answers":3,"answer_share":0.5}
+    ]
+  },
+  "reparse": {
+    "summary": {
+      "expected": 4,
+      "pending": 0,
+      "in_progress": 0,
+      "succeeded": 4,
+      "failed": 0,
+      "unknown": 0,
+      "analyzed": 4,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 1,
+      "is_partial": false,
+      "has_gaps": false,
+      "errors": {"total":0,"failed":0,"parse_failed":0},
+      "parser_versions": {"v1":3,"v2":1},
+      "mixed_parser_versions": true
+    },
+    "providers": [
+      {"provider":"openai","synthetic":true,"expected":2,"analyzed":2,"brand_hits":2,"visibility":1,"coverage":1},
+      {"provider":"stub","synthetic":true,"expected":2,"analyzed":2,"brand_hits":0,"visibility":0,"coverage":1}
+    ],
+    "ranking_scope": {
+      "providers": ["openai","stub"],
+      "synthetic": true,
+      "expected": 4,
+      "analyzed": 4,
+      "coverage": 1,
+      "parser_versions": {"v1":3,"v2":1},
+      "mixed_parser_versions": true
+    },
+    "top_competitors": [
+      {"id":102,"name":"А","answers":1,"visibility":0.25}
+    ],
+    "top_domains": []
+  },
+  "incomplete": {
+    "summary": {
+      "expected": 4,
+      "pending": 1,
+      "in_progress": 1,
+      "succeeded": 2,
+      "failed": 0,
+      "unknown": 0,
+      "analyzed": 0,
+      "unparsed": 2,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": true,
+      "has_gaps": true,
+      "errors": {"total":0,"failed":0,"parse_failed":0},
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":2,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0},
+      {"provider":"stub","synthetic":true,"expected":2,"analyzed":0,"brand_hits":0,"visibility":null,"coverage":0}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 2,
+      "analyzed": 0,
+      "coverage": 0,
+      "parser_versions": {},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [],
+    "top_domains": []
+  },
+  "loss": {
+    "summary": {
+      "expected": 6,
+      "pending": 0,
+      "in_progress": 0,
+      "succeeded": 4,
+      "failed": 1,
+      "unknown": 1,
+      "analyzed": 4,
+      "unparsed": 0,
+      "parse_failed": 0,
+      "reparse_failed": 0,
+      "is_partial": false,
+      "has_gaps": true,
+      "errors": {"total":1,"failed":1,"parse_failed":0},
+      "parser_versions": {"v1":1,"v2":3},
+      "mixed_parser_versions": true
+    },
+    "providers": [
+      {"provider":"openai","synthetic":false,"expected":3,"analyzed":1,"brand_hits":0,"visibility":0,"coverage":0.3333},
+      {"provider":"stub","synthetic":true,"expected":3,"analyzed":3,"brand_hits":3,"visibility":1,"coverage":1}
+    ],
+    "ranking_scope": {
+      "providers": ["openai"],
+      "synthetic": false,
+      "expected": 3,
+      "analyzed": 1,
+      "coverage": 0.3333,
+      "parser_versions": {"v1":1},
+      "mixed_parser_versions": false
+    },
+    "top_competitors": [],
+    "top_domains": []
+  }
+}

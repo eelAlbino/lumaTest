@@ -48,5 +48,18 @@ jobs:
           docker compose exec -T app php tests/worker.php
           docker compose logs app | grep '"stage":"postgres"'
           docker compose logs app | grep '"stage":"redis"'
+      - run: |
+          (cd tests/Parser/v3 && node validate.mjs)
+          image=$(docker compose images -q app)
+          docker run --rm --network none "$image" php tests/Parser/micro.php
+          docker run --rm --network none "$image" php artisan parser:quality --json > /tmp/quality-a
+          docker run --rm --network none "$image" php artisan parser:quality --json --profile > /tmp/quality-b
+          cmp /tmp/quality-a /tmp/quality-b
+          cmp /tmp/quality-a tests/Parser/current.json
+          status=0
+          docker run --rm --network none -v /dev/null:/srv/tests/Parser/dev.jsonl:ro "$image" php artisan parser:quality --json > /tmp/incomplete 2>/tmp/diagnostic || status=$?
+          test "$status" = 1
+          test ! -s /tmp/incomplete
+          grep -q 'Неполный прогон' /tmp/diagnostic
       - if: always()
         run: docker compose down

@@ -1,0 +1,106 @@
+<?php
+
+use Illuminate\Contracts\Console\Kernel;
+use PHPUnit\Framework\TestCase;
+
+/** Реальный реестр после загрузки Laravel. HTTP и подключения к сервисам здесь не нужны. */
+final class OpenApiTest extends TestCase
+{
+    /** Сравниваем в обе стороны, включая маршруты без параметров. */
+    public function test_public_routes_match_document(): void
+    {
+        $app = require __DIR__.'/../bootstrap/app.php';
+        $app->make(Kernel::class)->bootstrap();
+        try {
+            $routes = [];
+            foreach ($app['router']->getRoutes() as $route) {
+                if (!preg_match('~^api(?:/|$)~', $route->uri())) {
+                    continue;
+                }
+                foreach ($route->methods() as $method) {
+                    if ($method === 'HEAD' && in_array('GET', $route->methods(), true)) {
+                        continue;
+                    }
+                    $routes[] = "$method /".$route->uri();
+                }
+            }
+            $spec = json_decode(file_get_contents(public_path('openapi.json')), true, flags: JSON_THROW_ON_ERROR);
+            $this->checkReferences($spec, $spec);
+            $ids = $operations = [];
+            foreach ($spec['paths'] as $path => $item) {
+                $item = $this->resolve($spec, $item);
+                $common = $this->parameters($spec, $item);
+                preg_match_all('/\{([^}]+)\}/', $path, $matches);
+                sort($matches[1]);
+                foreach ($item as $method => $operation) {
+                    if (!in_array($method, ['get','put','post','delete','options','head','patch','trace'], true)) {
+                        continue;
+                    }
+                    $ids[] = $operation['operationId'];
+                    // Операция может переопределить пару (in, name) уровня пути.
+                    $parameters = $this->parameters($spec, $operation) + $common;
+                    $names = array_column(array_filter($parameters, fn ($p) => $p['in'] === 'path'), 'name');
+                    sort($names);
+                    self::assertSame($matches[1], $names, "$method $path");
+                    $operations[] = strtoupper($method).' '.$path;
+                }
+            }
+            self::assertSame(array_unique($ids), $ids);
+            sort($routes);
+            sort($operations);
+            self::assertSame($routes, $operations);
+        } finally {
+            restore_error_handler();
+            restore_exception_handler();
+        }
+    }
+
+    /** Индекс параметров одного уровня. Повтор внутри уровня недопустим. */
+    private function parameters(array $spec, array $owner): array
+    {
+        $index = [];
+        foreach ($owner['parameters'] ?? [] as $parameter) {
+            $parameter = $this->resolve($spec, $parameter);
+            $key = $parameter['in'].':'.$parameter['name'];
+            self::assertArrayNotHasKey($key, $index);
+            if ($parameter['in'] === 'path') {
+                self::assertTrue($parameter['required'] ?? false, $key);
+            }
+            $index[$key] = $parameter;
+        }
+        return $index;
+    }
+
+    /** Проверяем также ссылки в телах и ответах. Обходим дерево исходного документа один раз. */
+    private function checkReferences(array $spec, array $node): void
+    {
+        if (isset($node['$ref'])) {
+            $this->resolve($spec, $node);
+        }
+        foreach ($node as $child) {
+            if (is_array($child)) {
+                $this->checkReferences($spec, $child);
+            }
+        }
+    }
+
+    /** Только локальные JSON Pointer. Цепочка ссылок должна привести к объекту. */
+    private function resolve(array $spec, array $node): array
+    {
+        $seen = [];
+        while (isset($node['$ref'])) {
+            $ref = $node['$ref'];
+            self::assertStringStartsWith('#/', $ref);
+            self::assertArrayNotHasKey($ref, $seen);
+            $seen[$ref] = true;
+            $node = $spec;
+            foreach (explode('/', rawurldecode(substr($ref, 2))) as $part) {
+                $key = strtr($part, ['~1'=>'/', '~0'=>'~']);
+                self::assertArrayHasKey($key, $node, $ref);
+                $node = $node[$key];
+            }
+            self::assertIsArray($node);
+        }
+        return $node;
+    }
+}

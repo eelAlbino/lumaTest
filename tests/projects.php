@@ -3,7 +3,7 @@
 /**
  * CI через настоящий HTTP создаёт проект, отправляет файлы и ждёт worker Redis.
  * Повтор возвращает прежний ID и Location, конфликт не меняет выбранный импорт.
- * Проверяем схемы OpenAPI и завершение всех шести пар. Созданные данные остаются в БД.
+ * Проверяем схемы OpenAPI и завершение шести пар в каждом из двух замеров. Созданные данные остаются в БД.
  */
 
 use Opis\JsonSchema\Validator;
@@ -127,12 +127,13 @@ $upload = $spec->paths->$path->post;
 $status = $spec->paths->{$path.'/{import}'}->get;
 $base = 'http://127.0.0.1:8000';
 $key = bin2hex(random_bytes(12));
-$weather = json_decode(file_get_contents(__DIR__.'/fixtures/report/input.json'))->answers->weather->text;
+$weather = json_decode(file_get_contents(__DIR__.'/Parser/weather.json'), flags: JSON_THROW_ON_ERROR);
+[$first, $second, $third] = $weather->forecast;
 // Второй импорт нужен для воспроизводимого конфликта замера независимо от скорости worker.
 foreach ([[$key, 202], [$key, 200], [$key, 409], [$key.'-2', 202]] as [$uploadKey, $expectedStatus]) {
-    $text = $expectedStatus === 409 ? 'other' : "$weather\n\n$weather\n$weather";
+    $text = $expectedStatus === 409 ? 'other' : "$first\n\n$second\n$third";
     if ($uploadKey !== $key) {
-        $text = $weather.' '.$request->examples->create->value->brand->name;
+        $text = "$third\n$weather->airline\n$third";
     }
     $context = stream_context_create(['http'=>[
         'method'=>'POST', 'timeout'=>6, 'ignore_errors'=>true,
@@ -235,7 +236,8 @@ if ($r->status !== 'completed' || $r->succeeded !== 6) {
 $report = $spec->paths->{$path.'/{run}/report'}->get;
 $schema = $report->responses->{200}->content->{'application/json'}->schema;
 schemaTypes($schema);
-foreach ([[$runId,3,0], [null,1,1]] as [$target,$count,$hits]) {
+// Три прогноза и отдельный пример README с повтором строки и настоящим названием.
+foreach ([[$runId,0,0], [null,1,0.3333]] as [$target,$hits,$visibility]) {
     $deadline = hrtime(true)+25_000_000_000;
     if (!$target) {
         // Второй импорт может ещё обрабатываться.
@@ -261,7 +263,7 @@ foreach ([[$runId,3,0], [null,1,1]] as [$target,$count,$hits]) {
         }
     } while ($result->data->summary->is_partial);
     $primary = $result->data->providers[0];
-    if ($primary->analyzed !== $count || $primary->brand_hits !== $hits || $primary->visibility !== $hits) {
+    if ($primary->analyzed !== 3 || $primary->brand_hits !== $hits || $primary->visibility !== $visibility) {
         throw new LogicException($messages['body']);
     }
 }

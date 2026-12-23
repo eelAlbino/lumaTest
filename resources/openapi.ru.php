@@ -1,16 +1,33 @@
 <?php
 
+$imports = require __DIR__.'/imports.ru.php';
+$runs = require __DIR__.'/runs.ru.php';
+
 return [
+    'missingExample'=>['code'=>'missing', 'message'=>$imports['missing']],
+    'largeExample'=>['code'=>'large', 'message'=>$imports['large']],
+    'invalidUploadExample'=>['code'=>'invalid', 'message'=>$imports['invalid']],
+    'storageExample'=>['code'=>'storage', 'message'=>$imports['storage']],
+    'runMissingExample'=>['code'=>'missing', 'message'=>$runs['missing']],
+    'runInvalidExample'=>['code'=>'invalid', 'message'=>$runs['invalid'], 'errors'=>['import_id'=>[$runs['invalid']]]],
+    'runUnavailableExample'=>['code'=>'run_unavailable', 'message'=>$runs['run_unavailable']],
+    'importRead'=>'Один снимок прогресса без текста и пути.',
+    'runRead'=>'Не раскрываем наличие замера в другом проекте.',
     'runStart'=>'Запустить замер',
-    'runRules'=>'Только готовый импорт. Обе позиции синтетические. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.',
+    'runRules'=>'Только готовый импорт. В offline обе позиции синтетические. В live первые вызовы зарезервированы отдельно от повторов. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.',
     'runAccepted'=>'Замер создан. Перейдите по Location.',
+    'runLocation'=>'Путь к состоянию замера из data.status_url.',
     'runLink'=>'Проверить состояние замера',
     'runRepeat'=>'Текущий прогресс и исходные настройки. Неопределённые исходы unknown автоматически не повторяются.',
     'runMissing'=>'Проект, импорт или замер не найден.',
     'runConflict'=>'Ключ занят другим набором или импорт не готов.',
-    'runInvalid'=>'Неверное поле или заголовок. Путь указан в errors.',
-    'runUnavailable'=>'run_unavailable — проверьте настройки и доступность БД.',
+    'limitExample'=>['code'=>'live_request_limit_exceeded','message'=>$runs['live_request_limit_exceeded'],'required'=>101,'limit'=>100],
+    'runInvalid'=>'Неверное поле или заголовок. Путь указан в errors. Для поля «0» возвращается массив с одним списком сообщений. При live_request_limit_exceeded указаны required и limit.',
+    'runUnavailable'=>'quota_config — проверьте группу, RPM, RPD и предел вызовов. При run_unavailable проверьте настройки и доступность БД.',
     'runExample'=>['data'=>[
+        'live_limit'=>0,'first_used'=>0,'retry_used'=>0,'retry_remaining'=>null,
+        'usage'=>['attempts'=>0,'incomplete'=>0,'input'=>null,'output'=>null,'total'=>null],
+        'waits'=>[['reason'=>'queue','count'=>6,'manual'=>false,'next_check'=>'2026-12-23T09:00:00+03:00']],
         'id'=>73,'project_id'=>42,'import_id'=>15,'status_url'=>'/api/projects/42/runs/73','mode'=>'offline',
         'providers'=>[['provider'=>'openai','model'=>'offline-v1','synthetic'=>true],['provider'=>'stub','model'=>'stub-v1','synthetic'=>true]],
         'status'=>'queued','expected'=>6,'pending'=>6,'in_progress'=>0,'succeeded'=>0,'failed'=>0,'unknown'=>0,
@@ -18,7 +35,7 @@ return [
     'upload'=>'Загрузить промпты',
     'format'=>'TXT UTF-8 до 100 МиБ, строка до 16 КиБ, LF или CRLF. Пробельные строки пропускаются. Ключ чувствителен к регистру и действует в одном проекте.',
     'accepted'=>'Файл принят. Проверяйте состояние по ссылке.',
-    'link'=>'Ссылка на состояние импорта.',
+    'link'=>'Путь к состоянию импорта из data.status_url.',
     'repeat'=>'Тот же ключ и байты. Возвращено текущее состояние.',
     'missing'=>'Проект или импорт не найден.',
     'conflict'=>'С этим ключом уже загружен другой файл.',

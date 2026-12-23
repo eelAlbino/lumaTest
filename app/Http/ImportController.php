@@ -7,36 +7,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use OpenApi\Attributes as OA;
 
 /** Регистрация не зависит от доступности очереди. */
 final class ImportController
 {
     /** Отдаём ссылку на состояние только после регистрации. */
-    #[OA\Post(
-        path:'/api/projects/{project}/imports', summary:'@upload', description:'@format',
-        parameters:[
-            new OA\Parameter(name:'project', in:'path', required:true, schema:new OA\Schema(type:'integer', format:'int64', minimum:1, maximum:PHP_INT_MAX)),
-            new OA\Parameter(name:'Idempotency-Key', in:'header', required:true, schema:new OA\Schema(type:'string', pattern:RegisterImport::KEY), example:'demo-01'),
-        ],
-        requestBody:new OA\RequestBody(required:true, content:new OA\MediaType(mediaType:'multipart/form-data',
-            schema:new OA\Schema(type:'object', required:['file'], additionalProperties:false, properties:[
-                new OA\Property(property:'file', type:'string', format:'binary'),
-            ]))),
-        responses:[
-            new OA\Response(response:202, description:'@accepted', content:new ImportContent(),
-                headers:[new OA\Header(header:'Location', description:'@link', schema:new OA\Schema(type:'string'))]),
-            new OA\Response(response:200, description:'@repeat', content:new ImportContent()),
-            new OA\Response(response:404, description:'@missing'),
-            new OA\Response(response:409, description:'@conflict', content:new OA\JsonContent(type:'object', required:['code','message'], properties:[
-                new OA\Property(property:'code', type:'string', enum:['idempotency_conflict']),
-                new OA\Property(property:'message', type:'string'),
-            ])),
-            new OA\Response(response:413, description:'@large'),
-            new OA\Response(response:422, description:'@invalidUpload'),
-            new OA\Response(response:503, description:'@storage'),
-        ],
-    )]
     public function store(Request $request, string $project, RegisterImport $register): JsonResponse
     {
         $file = $request->file('file');
@@ -74,17 +49,6 @@ final class ImportController
     }
 
     /** Один снимок прогресса без текста и пути. */
-    #[OA\Get(
-        path:'/api/projects/{project}/imports/{import}', summary:'@status',
-        parameters:[
-            new OA\Parameter(name:'project', in:'path', required:true, schema:new OA\Schema(type:'integer', format:'int64', minimum:1, maximum:PHP_INT_MAX)),
-            new OA\Parameter(name:'import', in:'path', required:true, schema:new OA\Schema(type:'integer', format:'int64', minimum:1, maximum:PHP_INT_MAX)),
-        ],
-        responses:[
-            new OA\Response(response:200, description:'@counts', content:new ImportContent(true)),
-            new OA\Response(response:404, description:'@missing'),
-        ],
-    )]
     public function show(string $project, string $import): JsonResponse
     {
         $row = DB::table('prompt_imports')->where('project_id', $project)->where('id', $import)->first();

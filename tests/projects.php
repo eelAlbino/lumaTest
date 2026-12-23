@@ -25,6 +25,52 @@ function schemaTypes(object $schema): void
     }
 }
 
+/** Проверяем реальные заголовки. Для регистрации и повтора сверяем Location с адресом состояния. */
+function checkHeaders(array $headers, int $status, object $response, ?string $location = null): void
+{
+    $messages = require __DIR__.'/../resources/diagnostics.ru.php';
+    if (!str_contains($headers[0], " $status ")) {
+        throw new LogicException(sprintf($messages['status'], $status, $headers[0]));
+    }
+    if (!preg_grep('~^Content-Type: application/json(?:;|$)~i', $headers)) {
+        throw new LogicException($messages['header']);
+    }
+    if ($location !== null && (($response->headers->Location->schema->type ?? null) !== 'string'
+        || !in_array("Location: $location", $headers, true))) {
+        throw new LogicException(sprintf($messages['schema'], $status, 'Location'));
+    }
+}
+
+// Даже при правильном описании заголовка повтор может вернуть чужую ссылку или потерять её.
+foreach (['imports','runs'] as $resource) {
+    $repeat = $spec->paths->{"/api/projects/{project}/$resource"}->post->responses->{200};
+    $expectedPath = "/api/projects/1/$resource/1";
+    foreach ([[], ["Location: /api/projects/2/$resource/1"]] as $headers) {
+        try {
+            checkHeaders(['HTTP/1.1 200 OK','Content-Type: application/json', ...$headers], 200, $repeat, $expectedPath);
+        } catch (LogicException) {
+            continue;
+        }
+        throw new LogicException(sprintf($messages['schema'], 200, 'Location'));
+    }
+}
+
+// Примеры регистрации показывают один снимок. Фактический прогресс зависит от worker.
+foreach ($spec->paths as $item) {
+    foreach (['get','post'] as $method) {
+        foreach ($item->$method->responses ?? [] as $code => $response) {
+            $json = $response->content->{'application/json'} ?? null;
+            if ($json && property_exists($json, 'example')) {
+                $schema = json_decode(json_encode($json->schema, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
+                schemaTypes($schema);
+                if (!$validator->validate($json->example, $schema)->isValid()) {
+                    throw new LogicException(sprintf($messages['schema'], $code, 'example'));
+                }
+            }
+        }
+    }
+}
+
 schemaTypes($request->schema);
 foreach (['create' => 201, 'collision' => 422] as $example => $status) {
     $input = $request->examples->$example->value;
@@ -38,12 +84,7 @@ foreach (['create' => 201, 'collision' => 422] as $example => $status) {
     ]]);
     $body = file_get_contents('http://127.0.0.1:8000/api/projects', false, $context);
     echo $http_response_header[0], PHP_EOL;
-    if (!str_contains($http_response_header[0], " $status ")) {
-        throw new LogicException(sprintf($messages['status'], $status, $http_response_header[0]));
-    }
-    if (!preg_grep('~^Content-Type: application/json(?:;|$)~i', $http_response_header)) {
-        throw new LogicException($messages['header']);
-    }
+    checkHeaders($http_response_header, $status, $post->responses->$status);
 
     $actual = json_decode($body, flags: JSON_THROW_ON_ERROR);
     $response = $post->responses->$status->content->{'application/json'};
@@ -80,11 +121,12 @@ $upload = $spec->paths->$path->post;
 $status = $spec->paths->{$path.'/{import}'}->get;
 $base = 'http://127.0.0.1:8000';
 $key = bin2hex(random_bytes(12));
-foreach ([202, 200, 409] as $expectedStatus) {
+// Второй импорт нужен для воспроизводимого конфликта замера независимо от скорости worker.
+foreach ([[$key, 202], [$key, 200], [$key, 409], [$key.'-2', 202]] as [$uploadKey, $expectedStatus]) {
     $text = $expectedStatus === 409 ? 'other' : "a\n\n0\na";
     $context = stream_context_create(['http'=>[
         'method'=>'POST', 'timeout'=>6, 'ignore_errors'=>true,
-        'header'=>['Content-Type: multipart/form-data; boundary=example', 'Idempotency-Key: '.$key],
+        'header'=>['Content-Type: multipart/form-data; boundary=example', 'Idempotency-Key: '.$uploadKey],
         'content'=>"--example\r\nContent-Disposition: form-data; name=\"file\"; filename=\"demo.txt\"\r\n\r\n$text\r\n--example--\r\n",
     ]]);
     $body = file_get_contents("$base/api/projects/$project/imports", false, $context);
@@ -93,11 +135,17 @@ foreach ([202, 200, 409] as $expectedStatus) {
     if (!str_contains($http_response_header[0], " $expectedStatus ") || !$validator->validate($actual, $schema)->isValid()) {
         throw new LogicException(sprintf($messages['schema'], $expectedStatus, 'response'));
     }
+    checkHeaders($http_response_header, $expectedStatus, $upload->responses->$expectedStatus,
+        $expectedStatus !== 409 ? "/api/projects/$project/imports/".$actual->data->id : null);
+    if ($uploadKey !== $key) {
+        $otherId = $actual->data->id;
+        continue;
+    }
     if ($expectedStatus === 202) {
         $id = $actual->data->id;
         $url = "/api/projects/$project/imports/$id";
     }
-    if ($expectedStatus !== 409 && ($actual->data->id !== $id || $actual->data->status_url !== $url)) {
+    if ($expectedStatus !== 409 && ($actual->data->project_id !== $project || $actual->data->id !== $id || $actual->data->status_url !== $url)) {
         throw new LogicException($messages['body']);
     }
 }
@@ -108,6 +156,7 @@ $deadline = hrtime(true) + 15_000_000_000;
 do {
     usleep(200000);
     $actual = json_decode(file_get_contents($base.$url), flags: JSON_THROW_ON_ERROR);
+    checkHeaders($http_response_header, 200, $status->responses->{200});
     if (!$validator->validate($actual, $schema)->isValid() || hrtime(true) > $deadline) {
         throw new LogicException($messages['body']);
     }
@@ -127,7 +176,10 @@ $body = (object) ['import_id'=>$id];
 if (!$validator->validate($body, $start->requestBody->content->{'application/json'}->schema)->isValid()) {
     throw new LogicException($messages['body']);
 }
-foreach ([202,200] as $code) {
+foreach ([202,200,409] as $code) {
+    if ($code === 409) {
+        $body->import_id = $otherId;
+    }
     $context = stream_context_create(['http'=>[
         'method'=>'POST', 'timeout'=>6, 'ignore_errors'=>true,
         'header'=>['Content-Type: application/json','Accept: application/json','Idempotency-Key: '.$key],
@@ -135,20 +187,31 @@ foreach ([202,200] as $code) {
     ]]);
     $result = json_decode(file_get_contents("$base/api/projects/$project/runs", false, $context), flags: JSON_THROW_ON_ERROR);
     $schema = $start->responses->$code->content->{'application/json'}->schema;
+    if ($code === 409) {
+        checkHeaders($http_response_header, $code, $start->responses->$code);
+        if (!$validator->validate($result, $schema)->isValid() || $result->code !== 'idempotency_conflict') {
+            throw new LogicException($messages['body']);
+        }
+        continue;
+    }
+    schemaTypes($schema);
     $runId ??= $result->data->id;
     $url = "/api/projects/$project/runs/$runId";
-    if (!str_contains($http_response_header[0], " $code ") || !$validator->validate($result,$schema)->isValid()
-        || $result->data->id !== $runId || $result->data->status_url !== $url || $result->data->import_id !== $id) {
+    checkHeaders($http_response_header, $code, $start->responses->$code, $url);
+    if (!$validator->validate($result,$schema)->isValid()
+        || $result->data->project_id !== $project || $result->data->id !== $runId || $result->data->status_url !== $url || $result->data->import_id !== $id) {
         throw new LogicException($messages['body']);
     }
 }
 $deadline = hrtime(true) + 20_000_000_000;
 $schema = $read->responses->{'200'}->content->{'application/json'}->schema;
+schemaTypes($schema);
 do {
     usleep(100000);
     $result = json_decode(file_get_contents($base.$url), flags: JSON_THROW_ON_ERROR);
+    checkHeaders($http_response_header, 200, $read->responses->{200});
     $r = $result->data;
-    if (!$validator->validate($result,$schema)->isValid() || hrtime(true)>$deadline || $r->expected !== 6
+    if (!$validator->validate($result,$schema)->isValid() || hrtime(true)>$deadline || $r->project_id !== $project || $r->id !== $runId || $r->expected !== 6
         || $r->pending+$r->in_progress+$r->succeeded+$r->failed+$r->unknown !== 6) {
         throw new LogicException($messages['body']);
     }

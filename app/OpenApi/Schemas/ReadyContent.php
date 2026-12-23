@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http;
+namespace App\OpenApi\Schemas;
 
 use OpenApi\Attributes as OA;
 

@@ -6,11 +6,16 @@ require __DIR__.'/../vendor/autoload.php';
 
 $catalog = require __DIR__.'/../resources/openapi.ru.php';
 $catalog += require __DIR__.'/../resources/project-examples.php';
-$schema = (new Generator())->setVersion('3.0.3')->generate([__DIR__.'/../app']);
+// swagger-php сообщает о конфликте операций предупреждением до сериализации.
+set_error_handler(static function (int $level, string $message): never {
+    throw new LogicException($message);
+}, E_USER_WARNING);
+$schema = (new Generator())->setVersion('3.0.3')->generate([__DIR__.'/../app/OpenApi']);
 if (!$schema || !$schema->validate()) {
     exit(1);
 }
 
+restore_error_handler();
 $data = json_decode($schema->toJson(), true, flags: JSON_THROW_ON_ERROR);
 array_walk_recursive($data, static function (&$value) use ($catalog) {
     if (is_string($value) && str_starts_with($value, '@')) {

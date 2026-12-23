@@ -127,6 +127,10 @@ final class ImportsTest extends TestCase
         foreach (array_merge($valid, $invalid) as $id) {
             foreach (['imports', 'runs'] as $resource) {
                 $paths = [['POST', "$id/$resource"], ['GET', "$id/$resource/1"], ['GET', "1/$resource/$id"]];
+                if ($resource === 'runs') {
+                    $paths[] = ['GET', "$id/runs/1/report"];
+                    $paths[] = ['GET', "1/runs/$id/report"];
+                }
                 foreach ($paths as [$method, $path]) {
                     try {
                         $routes->match(Request::create('/api/projects/'.$path, $method));

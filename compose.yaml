@@ -3,6 +3,7 @@ name: luma028
 x-php: &php
   build: .
   environment:
+    IMPORT_BATCH: ${IMPORT_BATCH:-500}
     DB_CONNECTION: pgsql
     DB_HOST: db
     DB_DATABASE: luma
@@ -15,7 +16,7 @@ x-php: &php
     CACHE_STORE: array
     LOG_CHANNEL: stderr
   entrypoint: [php, tools/start.php]
-  volumes: [key:/run/luma]
+  volumes: [key:/run/luma, imports:/imports]
   depends_on:
     db: {condition: service_healthy}
     redis: {condition: service_healthy}
@@ -47,18 +48,25 @@ services:
   app:
     <<: *php
     ports: ["127.0.0.1:${HTTP_PORT:-18228}:8000"]
-    command: env PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:8000 -t public
+    command: env PHP_CLI_SERVER_WORKERS=4 php -d upload_max_filesize=101M -d post_max_size=102M -d display_errors=0 -S 0.0.0.0:8000 -t public
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "6", "http://localhost:8000/api/ready"]
       interval: 10s
       start_period: 5s
+  dispatcher:
+    <<: *php
+    command: php artisan work:dispatch
+    # Laravel может штатно завершить процесс при потере соединения.
+    restart: unless-stopped
   worker:
     <<: *php
     hostname: worker
-    command: php artisan queue:work --sleep=1 --tries=1
-    restart: on-failure
+    command: php artisan queue:work --sleep=1 --tries=1 --timeout=45
+    # Laravel может штатно завершить процесс при потере соединения.
+    restart: unless-stopped
 
 volumes:
+  imports:
   key:
   data:
   queue:

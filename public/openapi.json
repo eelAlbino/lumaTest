@@ -5,6 +5,360 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/projects/{project}/imports": {
+            "post": {
+                "summary": "Загрузить промпты",
+                "description": "TXT UTF-8 до 100 МиБ, строка до 16 КиБ, LF или CRLF. Пробельные строки пропускаются. Ключ чувствителен к регистру и действует в одном проекте.",
+                "operationId": "da8b31ef3311bbe85299b16ab01366b9",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9._-]{1,128}$"
+                        },
+                        "example": "demo-01"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Файл принят. Проверяйте состояние по ссылке.",
+                        "headers": {
+                            "Location": {
+                                "description": "Ссылка на состояние импорта.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "project_id",
+                                                "status",
+                                                "status_url"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending",
+                                                        "processing",
+                                                        "ready",
+                                                        "failed"
+                                                    ]
+                                                },
+                                                "status_url": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 7,
+                                        "project_id": 42,
+                                        "status": "pending",
+                                        "status_url": "/api/projects/42/imports/7"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "Тот же ключ и байты. Возвращено текущее состояние.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "project_id",
+                                                "status",
+                                                "status_url"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending",
+                                                        "processing",
+                                                        "ready",
+                                                        "failed"
+                                                    ]
+                                                },
+                                                "status_url": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 7,
+                                        "project_id": 42,
+                                        "status": "pending",
+                                        "status_url": "/api/projects/42/imports/7"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Проект или импорт не найден."
+                    },
+                    "409": {
+                        "description": "С этим ключом уже загружен другой файл.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "idempotency_conflict"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "Файл больше 100 МиБ или тело больше 102 МиБ."
+                    },
+                    "422": {
+                        "description": "Неверное поле, файл или ключ."
+                    },
+                    "503": {
+                        "description": "Сбой записи. Повторите с тем же ключом."
+                    }
+                }
+            }
+        },
+        "/api/projects/{project}/imports/{import}": {
+            "get": {
+                "summary": "Проверить состояние импорта",
+                "description": "Один снимок прогресса без текста и пути.",
+                "operationId": "00044eaee6b17c41d6af2b568c23126b",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "import",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Учтены только сохранённые пачки. При failed смотрите код и номер строки.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "project_id",
+                                                "status",
+                                                "imported_count",
+                                                "skipped_count",
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending",
+                                                        "processing",
+                                                        "ready",
+                                                        "failed"
+                                                    ]
+                                                },
+                                                "imported_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "skipped_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "error": {
+                                                    "required": [
+                                                        "code",
+                                                        "line",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "empty",
+                                                                "too_long",
+                                                                "encoding",
+                                                                "nul",
+                                                                "bom",
+                                                                "separator",
+                                                                "storage"
+                                                            ]
+                                                        },
+                                                        "line": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 1
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "nullable": true,
+                                                    "additionalProperties": false
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 7,
+                                        "project_id": 42,
+                                        "status": "ready",
+                                        "imported_count": 3,
+                                        "skipped_count": 1,
+                                        "error": null
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Проект или импорт не найден."
+                    }
+                }
+            }
+        },
         "/api/projects": {
             "post": {
                 "summary": "Создать проект",

@@ -741,7 +741,7 @@
         "/api/projects/{project}/runs": {
             "post": {
                 "summary": "Запустить замер",
-                "description": "Только готовый импорт. Обе позиции синтетические. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.",
+                "description": "Только готовый импорт. В offline обе позиции синтетические. В live первые вызовы зарезервированы отдельно от повторов. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.",
                 "operationId": "673492c7605ba246cea66005e0ad0d16",
                 "parameters": [
                     {
@@ -821,13 +821,20 @@
                                                 "in_progress",
                                                 "succeeded",
                                                 "failed",
-                                                "unknown"
+                                                "unknown",
+                                                "live_limit",
+                                                "first_used",
+                                                "retry_used",
+                                                "retry_remaining",
+                                                "waits",
+                                                "usage"
                                             ],
                                             "properties": {
                                                 "mode": {
                                                     "type": "string",
                                                     "enum": [
-                                                        "offline"
+                                                        "offline",
+                                                        "live"
                                                     ]
                                                 },
                                                 "status_url": {
@@ -863,10 +870,7 @@
                                                                 "type": "string"
                                                             },
                                                             "synthetic": {
-                                                                "type": "boolean",
-                                                                "enum": [
-                                                                    true
-                                                                ]
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "type": "object",
@@ -916,6 +920,91 @@
                                                 "unknown": {
                                                     "type": "integer",
                                                     "minimum": 0
+                                                },
+                                                "live_limit": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "first_used": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "retry_used": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "retry_remaining": {
+                                                    "type": "integer",
+                                                    "nullable": true,
+                                                    "minimum": 0
+                                                },
+                                                "waits": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "reason",
+                                                            "count",
+                                                            "next_check",
+                                                            "manual"
+                                                        ],
+                                                        "properties": {
+                                                            "reason": {
+                                                                "type": "string"
+                                                            },
+                                                            "count": {
+                                                                "type": "integer",
+                                                                "minimum": 1
+                                                            },
+                                                            "next_check": {
+                                                                "type": "string",
+                                                                "format": "date-time",
+                                                                "nullable": true
+                                                            },
+                                                            "manual": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "usage": {
+                                                    "required": [
+                                                        "attempts",
+                                                        "incomplete",
+                                                        "input",
+                                                        "output",
+                                                        "total"
+                                                    ],
+                                                    "properties": {
+                                                        "attempts": {
+                                                            "type": "integer",
+                                                            "nullable": false,
+                                                            "minimum": 0
+                                                        },
+                                                        "incomplete": {
+                                                            "type": "integer",
+                                                            "nullable": false,
+                                                            "minimum": 0
+                                                        },
+                                                        "input": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        },
+                                                        "output": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
                                                 }
                                             },
                                             "type": "object",
@@ -927,6 +1016,25 @@
                                 },
                                 "example": {
                                     "data": {
+                                        "live_limit": 0,
+                                        "first_used": 0,
+                                        "retry_used": 0,
+                                        "retry_remaining": null,
+                                        "usage": {
+                                            "attempts": 0,
+                                            "incomplete": 0,
+                                            "input": null,
+                                            "output": null,
+                                            "total": null
+                                        },
+                                        "waits": [
+                                            {
+                                                "reason": "queue",
+                                                "count": 6,
+                                                "manual": false,
+                                                "next_check": "2026-12-23T09:00:00+03:00"
+                                            }
+                                        ],
                                         "id": 73,
                                         "project_id": 42,
                                         "import_id": 15,
@@ -979,13 +1087,20 @@
                                                 "in_progress",
                                                 "succeeded",
                                                 "failed",
-                                                "unknown"
+                                                "unknown",
+                                                "live_limit",
+                                                "first_used",
+                                                "retry_used",
+                                                "retry_remaining",
+                                                "waits",
+                                                "usage"
                                             ],
                                             "properties": {
                                                 "mode": {
                                                     "type": "string",
                                                     "enum": [
-                                                        "offline"
+                                                        "offline",
+                                                        "live"
                                                     ]
                                                 },
                                                 "status_url": {
@@ -1021,10 +1136,7 @@
                                                                 "type": "string"
                                                             },
                                                             "synthetic": {
-                                                                "type": "boolean",
-                                                                "enum": [
-                                                                    true
-                                                                ]
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "type": "object",
@@ -1074,6 +1186,91 @@
                                                 "unknown": {
                                                     "type": "integer",
                                                     "minimum": 0
+                                                },
+                                                "live_limit": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "first_used": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "retry_used": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "retry_remaining": {
+                                                    "type": "integer",
+                                                    "nullable": true,
+                                                    "minimum": 0
+                                                },
+                                                "waits": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "reason",
+                                                            "count",
+                                                            "next_check",
+                                                            "manual"
+                                                        ],
+                                                        "properties": {
+                                                            "reason": {
+                                                                "type": "string"
+                                                            },
+                                                            "count": {
+                                                                "type": "integer",
+                                                                "minimum": 1
+                                                            },
+                                                            "next_check": {
+                                                                "type": "string",
+                                                                "format": "date-time",
+                                                                "nullable": true
+                                                            },
+                                                            "manual": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "usage": {
+                                                    "required": [
+                                                        "attempts",
+                                                        "incomplete",
+                                                        "input",
+                                                        "output",
+                                                        "total"
+                                                    ],
+                                                    "properties": {
+                                                        "attempts": {
+                                                            "type": "integer",
+                                                            "nullable": false,
+                                                            "minimum": 0
+                                                        },
+                                                        "incomplete": {
+                                                            "type": "integer",
+                                                            "nullable": false,
+                                                            "minimum": 0
+                                                        },
+                                                        "input": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        },
+                                                        "output": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
                                                 }
                                             },
                                             "type": "object",
@@ -1085,6 +1282,25 @@
                                 },
                                 "example": {
                                     "data": {
+                                        "live_limit": 0,
+                                        "first_used": 0,
+                                        "retry_used": 0,
+                                        "retry_remaining": null,
+                                        "usage": {
+                                            "attempts": 0,
+                                            "incomplete": 0,
+                                            "input": null,
+                                            "output": null,
+                                            "total": null
+                                        },
+                                        "waits": [
+                                            {
+                                                "reason": "queue",
+                                                "count": 6,
+                                                "manual": false,
+                                                "next_check": "2026-12-23T09:00:00+03:00"
+                                            }
+                                        ],
                                         "id": 73,
                                         "project_id": 42,
                                         "import_id": 15,
@@ -1144,10 +1360,140 @@
                         }
                     },
                     "422": {
-                        "description": "Неверное поле или заголовок. Путь указан в errors."
+                        "description": "Неверное поле или заголовок. Путь указан в errors. При live_request_limit_exceeded указаны required и limit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "required": [
+                                                "code",
+                                                "message",
+                                                "errors"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "invalid"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "errors": {
+                                                    "oneOf": [
+                                                        {
+                                                            "maxProperties": 1,
+                                                            "minProperties": 1,
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                },
+                                                                "maxItems": 1,
+                                                                "minItems": 1
+                                                            }
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                },
+                                                                "maxItems": 1,
+                                                                "minItems": 1
+                                                            },
+                                                            "maxItems": 1,
+                                                            "minItems": 1
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "required": [
+                                                "code",
+                                                "message",
+                                                "required",
+                                                "limit"
+                                            ],
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "live_request_limit_exceeded"
+                                                    ]
+                                                },
+                                                "message": {
+                                                    "type": "string"
+                                                },
+                                                "required": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "limit": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                }
+                                            },
+                                            "type": "object",
+                                            "example": {
+                                                "code": "live_request_limit_exceeded",
+                                                "message": "Для первых вызовов не хватает бюджета замера.",
+                                                "required": 101,
+                                                "limit": 100
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    ]
+                                },
+                                "example": {
+                                    "code": "invalid",
+                                    "message": "Проверьте поле запроса.",
+                                    "errors": {
+                                        "import_id": [
+                                            "Проверьте поле запроса."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
                     },
                     "503": {
-                        "description": "run_unavailable — проверьте настройки и доступность БД."
+                        "description": "quota_config — проверьте группу, RPM, RPD и предел вызовов. При run_unavailable проверьте настройки и доступность БД.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "quota_config",
+                                                "run_unavailable"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "run_unavailable",
+                                    "message": "Замер недоступен. Повторите с тем же ключом."
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1205,13 +1551,20 @@
                                                 "in_progress",
                                                 "succeeded",
                                                 "failed",
-                                                "unknown"
+                                                "unknown",
+                                                "live_limit",
+                                                "first_used",
+                                                "retry_used",
+                                                "retry_remaining",
+                                                "waits",
+                                                "usage"
                                             ],
                                             "properties": {
                                                 "mode": {
                                                     "type": "string",
                                                     "enum": [
-                                                        "offline"
+                                                        "offline",
+                                                        "live"
                                                     ]
                                                 },
                                                 "status_url": {
@@ -1247,10 +1600,7 @@
                                                                 "type": "string"
                                                             },
                                                             "synthetic": {
-                                                                "type": "boolean",
-                                                                "enum": [
-                                                                    true
-                                                                ]
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "type": "object",
@@ -1300,6 +1650,91 @@
                                                 "unknown": {
                                                     "type": "integer",
                                                     "minimum": 0
+                                                },
+                                                "live_limit": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "first_used": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "retry_used": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "retry_remaining": {
+                                                    "type": "integer",
+                                                    "nullable": true,
+                                                    "minimum": 0
+                                                },
+                                                "waits": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "reason",
+                                                            "count",
+                                                            "next_check",
+                                                            "manual"
+                                                        ],
+                                                        "properties": {
+                                                            "reason": {
+                                                                "type": "string"
+                                                            },
+                                                            "count": {
+                                                                "type": "integer",
+                                                                "minimum": 1
+                                                            },
+                                                            "next_check": {
+                                                                "type": "string",
+                                                                "format": "date-time",
+                                                                "nullable": true
+                                                            },
+                                                            "manual": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "usage": {
+                                                    "required": [
+                                                        "attempts",
+                                                        "incomplete",
+                                                        "input",
+                                                        "output",
+                                                        "total"
+                                                    ],
+                                                    "properties": {
+                                                        "attempts": {
+                                                            "type": "integer",
+                                                            "nullable": false,
+                                                            "minimum": 0
+                                                        },
+                                                        "incomplete": {
+                                                            "type": "integer",
+                                                            "nullable": false,
+                                                            "minimum": 0
+                                                        },
+                                                        "input": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        },
+                                                        "output": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
                                                 }
                                             },
                                             "type": "object",
@@ -1311,6 +1746,25 @@
                                 },
                                 "example": {
                                     "data": {
+                                        "live_limit": 0,
+                                        "first_used": 0,
+                                        "retry_used": 0,
+                                        "retry_remaining": null,
+                                        "usage": {
+                                            "attempts": 0,
+                                            "incomplete": 0,
+                                            "input": null,
+                                            "output": null,
+                                            "total": null
+                                        },
+                                        "waits": [
+                                            {
+                                                "reason": "queue",
+                                                "count": 6,
+                                                "manual": false,
+                                                "next_check": "2026-12-23T09:00:00+03:00"
+                                            }
+                                        ],
                                         "id": 73,
                                         "project_id": 42,
                                         "import_id": 15,

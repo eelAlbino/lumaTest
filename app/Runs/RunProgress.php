@@ -11,7 +11,28 @@ final class RunProgress
     public function __invoke(int $project, int $id): ?array
     {
         $row = DB::selectOne(<<<'SQL'
-            SELECT r.id,r.project_id,r.import_id,r.mode,r.expected,
+            SELECT r.id,r.project_id,r.import_id,r.mode,r.expected,r.live_limit,r.first_used,r.retry_used,
+                CASE WHEN r.live_limit>0 THEN r.live_limit-r.expected/2-r.retry_used END retry_remaining,
+                (SELECT json_build_object('attempts',count(*),'incomplete',count(*) FILTER
+                    (WHERE tokens.input IS NULL OR tokens.output IS NULL OR tokens.total IS NULL),
+                    'input',sum(tokens.input),'output',sum(tokens.output),'total',sum(tokens.total))
+                 FROM (
+                    SELECT coalesce(usage->>'input_tokens',usage->>'promptTokenCount')::bigint input,
+                        coalesce(usage->>'output_tokens',usage->>'candidatesTokenCount')::bigint output,
+                        coalesce(usage->>'total_tokens',usage->>'totalTokenCount')::bigint total
+                    FROM run_requests x JOIN run_attempts a ON a.run_request_id=x.id
+                    WHERE x.run_id=r.id AND r.mode='live' AND x.provider<>'stub'
+                 ) tokens) usage,
+                (SELECT coalesce(json_agg(w ORDER BY reason),'[]') FROM (
+                    SELECT reason,count(*) AS count,min(due) AS next_check,bool_or(manual) AS manual FROM (
+                        SELECT coalesce(g.blocked,CASE WHEN g.paused_until>now() THEN 'group_pause' END,
+                            CASE WHEN x.not_before>now() THEN x.wait_reason END,'queue') reason,
+                            g.blocked IS NOT NULL manual,
+                            CASE WHEN g.blocked IS NULL THEN greatest(x.not_before,g.paused_until,x.next_dispatch_at) END due
+                        FROM run_requests x JOIN run_providers s ON s.run_id=x.run_id AND s.provider=x.provider
+                        JOIN quota_groups g ON g.scope=s.scope WHERE x.run_id=r.id AND x.status='pending'
+                    ) delays GROUP BY reason
+                ) w) waits,
                 (SELECT json_agg(json_build_object('provider',provider,'model',model,'synthetic',synthetic)
                     ORDER BY position) FROM run_providers WHERE run_id=r.id) providers,
                 bool_or(q.first_reserved_at IS NOT NULL) started,
@@ -33,6 +54,8 @@ final class RunProgress
             default => 'completed_with_errors',
         };
         unset($row->started);
+        $row->waits = json_decode($row->waits,true,flags:JSON_THROW_ON_ERROR);
+        $row->usage = json_decode($row->usage,true,flags:JSON_THROW_ON_ERROR);
         $row->providers = json_decode($row->providers, true, flags: JSON_THROW_ON_ERROR);
         $row->status_url = "/api/projects/$project/runs/$id";
         return (array) $row;

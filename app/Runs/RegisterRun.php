@@ -37,20 +37,30 @@ final class RegisterRun
             if ($provider==='stub' || !app(Access::class)->allows((object)$snapshot)) {
                 throw new RuntimeException();
             }
+            $limit = $mode==='live' ? config('runs.limit') : 0;
+            $primary = Quota::settings($mode,$provider);
+            $stub = Quota::settings($mode,'stub');
+            if (!$primary || !$stub || !is_int($limit) || $limit<0 || $limit>999999999) {
+                throw new \UnexpectedValueException('quota_config');
+            }
+            if ($limit && $limit<$source->imported_count) {
+                throw new LimitExceeded($source->imported_count,$limit);
+            }
             $expected = 2 * $source->imported_count;
             $id = DB::scalar(<<<'SQL'
-                INSERT INTO runs(project_id,import_id,idempotency_key,mode,expected)
-                VALUES (?,?,?,?,?) ON CONFLICT (project_id,idempotency_key) DO NOTHING RETURNING id
-                SQL, [$project,$import,$key,$mode,$expected]);
+                INSERT INTO runs(project_id,import_id,idempotency_key,mode,expected,live_limit)
+                VALUES (?,?,?,?,?,?) ON CONFLICT (project_id,idempotency_key) DO NOTHING RETURNING id
+                SQL, [$project,$import,$key,$mode,$expected,$limit]);
             if (!$id) {
                 // Отдельный SELECT видит победителя на READ COMMITTED.
                 return $this->repeat($existing->first(), $import);
             }
             unset($snapshot['mode']);
             $snapshot['run_id'] = $id;
+            DB::table('quota_groups')->insertOrIgnore([['scope'=>$primary->scope],['scope'=>$stub->scope]]);
             DB::table('run_providers')->insert([
-                ['position'=>1]+$snapshot,
-                ['position'=>2,'provider'=>'stub','model'=>'stub-v1','synthetic'=>true]+$snapshot,
+                ['position'=>1,'scope'=>$primary->scope]+$snapshot,
+                ['position'=>2,'scope'=>$stub->scope,'provider'=>'stub','model'=>'stub-v1','synthetic'=>true]+$snapshot,
             ]);
             // Соседние ID чередуют позиции даже для больших наборов.
             $count = DB::affectingStatement(<<<'SQL'

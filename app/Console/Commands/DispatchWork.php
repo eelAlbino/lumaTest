@@ -49,8 +49,12 @@ final class DispatchWork extends Command
         }
         $rows = DB::select(<<<'SQL'
             WITH due AS (
-                SELECT id,next_dispatch_at FROM run_requests WHERE status='pending' AND next_dispatch_at<=now()
-                ORDER BY next_dispatch_at,id LIMIT ? FOR UPDATE SKIP LOCKED
+                SELECT q.id,q.next_dispatch_at FROM run_requests q
+                JOIN run_providers s ON s.run_id=q.run_id AND s.provider=q.provider
+                JOIN quota_groups g ON g.scope=s.scope
+                WHERE q.status='pending' AND q.next_dispatch_at<=now() AND q.not_before<=now()
+                    AND g.blocked IS NULL AND (g.paused_until IS NULL OR g.paused_until<=now())
+                ORDER BY q.next_dispatch_at,q.id LIMIT ? FOR UPDATE OF q SKIP LOCKED
             ), claimed AS (
                 UPDATE run_requests q SET next_dispatch_at=now()+interval '75 seconds'
                 FROM due WHERE q.id=due.id RETURNING q.id,q.attempt_no,due.next_dispatch_at

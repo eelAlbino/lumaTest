@@ -26,9 +26,9 @@ class Access
             || (is_string($key) && preg_match('/^[!-~]+$/D',$key)));
     }
 
-    /** До реализации квот разрешение существует только в тестовом контейнере с fake. */
+    /** Отдельный выключатель действует и для старых снимков. */
     protected function liveEnabled(): bool
     {
-        return false;
+        return config('runs.enabled')===true;
     }
 }

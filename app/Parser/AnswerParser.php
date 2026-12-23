@@ -13,11 +13,13 @@ final class AnswerParser
     private array $domains = [];
     private array $variants = [];
 
-    /** @param iterable<array{int|string,string,int|string,string,bool}> $rows Участник, домен, ID варианта, ключ 029, основное имя. */
+    /** @param iterable<array{int|string,?string,int|string,string,bool}> $rows Участник, домен, ID варианта, ключ 029, основное имя. */
     public function __construct(iterable $rows)
     {
         foreach ($rows as [$owner, $domain, $id, $key, $primary]) {
-            $this->domains[$domain] = $owner;
+            if ($domain !== null) {
+                $this->domains[$domain] = $owner;
+            }
             $word = '[\pL\pM\pN]';
             $pattern = "~(?<!$word)".preg_quote($key, '~')."(?!$word)~u";
             $this->variants[mb_strlen($key)][] = [$pattern, $owner, $id, $primary, Context::signals($key), $key];

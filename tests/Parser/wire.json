@@ -1,0 +1,6 @@
+{
+ "weather":"Прогноз погоды: северный ветер, дождь",
+ "mixed":"Дует северный ветер. Компания «Северный Ветер» отменила рейс. [Юж. Ветер](https://yug.example/a) https://sales.sever-veter.ru/a https://yug.example/b",
+ "crash":"Северный Ветер",
+ "links":[{"type":"url_citation","url":"https://yug.example/a"},{"type":"url_citation","url":"https://sever-veter.ru/ref"}]
+}

@@ -17,6 +17,8 @@ if (!$schema || !$schema->validate()) {
 
 restore_error_handler();
 $data = json_decode($schema->toJson(), true, flags: JSON_THROW_ON_ERROR);
+require __DIR__.'/schema-text.php';
+describeOperations($data['paths'], require __DIR__.'/../resources/openapi-fields.ru.php');
 array_walk_recursive($data, static function (&$value) use ($catalog) {
     if (is_string($value) && str_starts_with($value, '@')) {
         $key = substr($value, 1);

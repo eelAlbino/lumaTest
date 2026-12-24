@@ -43,12 +43,12 @@ final class ProjectContent extends OA\JsonContent
     private static function fields(bool $saved, bool $competitor): array
     {
         $fields = $saved ? [self::id()] : [];
-        $fields[] = new OA\Property(property: 'name', type: 'string', description: '@name',
+        $fields[] = new OA\Property(property: 'name', type: 'string',
             minLength: 1, maxLength: $saved ? 150 : null);
         $fields[] = new OA\Property(property: 'domain', type: 'string', nullable: $competitor,
-            description: '@domain', minLength: 1, maxLength: $saved ? 253 : null);
+            minLength: 1, maxLength: $saved ? 253 : null);
         $fields[] = new OA\Property(property: 'aliases', type: 'array', maxItems: 20,
-            items: new OA\Items(type: 'string', description: '@name', minLength: 1, maxLength: $saved ? 150 : null));
+            items: new OA\Items(type: 'string', minLength: 1, maxLength: $saved ? 150 : null));
 
         return $fields;
     }

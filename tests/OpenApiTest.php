@@ -18,9 +18,9 @@ final class OpenApiTest extends TestCase
             '/api/ready'=>['get'=>[200,503]],
             '/api/projects'=>['post'=>[201,422], 'get'=>[200,422]],
             '/api/projects/{project}'=>['get'=>[200,404]],
-            '/api/projects/{project}/imports'=>['post'=>[200,202,404,409,413,422,503]],
+            '/api/projects/{project}/imports'=>['get'=>[200,404,422],'post'=>[200,202,404,409,413,422,503]],
             '/api/projects/{project}/imports/{import}'=>['get'=>[200,404]],
-            '/api/projects/{project}/runs'=>['post'=>[200,202,404,409,422,503]],
+            '/api/projects/{project}/runs'=>['get'=>[200,404,422],'post'=>[200,202,404,409,422,503]],
             '/api/projects/{project}/runs/{run}/report'=>['get'=>[200,404]],
             '/api/projects/{project}/runs/{run}'=>['get'=>[200,404]],
         ] as $path => $methods) {
@@ -54,13 +54,24 @@ final class OpenApiTest extends TestCase
             if (!str_contains($path, '{project}')) {
                 continue;
             }
-            foreach ($item as $operation) {
+            foreach ($item as $method => $operation) {
                 foreach ($operation->responses as $status => $response) {
                     if ($status < 400 || $status == 409) {
                         continue;
                     }
                     $json = $response->content->{'application/json'};
                     self::assertTrue($validator->validate($json->example, $json->schema)->isValid());
+                    if ($method === 'get' && $status == 422) {
+                        foreach (['message','errors'] as $field) {
+                            $broken = clone $json->example;
+                            unset($broken->$field);
+                            self::assertFalse($validator->validate($broken, $json->schema)->isValid());
+                        }
+                        $broken = clone $json->example;
+                        $broken->errors = (object) ['page'=>[42]];
+                        self::assertFalse($validator->validate($broken, $json->schema)->isValid());
+                        continue;
+                    }
                     $fields = ['code','message'];
                     if ($status == 422 && str_ends_with($path, '/runs')) {
                         $fields[] = 'errors';

@@ -7,12 +7,50 @@ use Illuminate\Support\Facades\DB;
 /** Сводка и позиции берутся из одного снимка PostgreSQL. */
 final class RunProgress
 {
+    /** Один набор счётчиков для списка и подробного состояния. */
+    private const COUNTS = <<<'SQL'
+        bool_or(q.first_reserved_at IS NOT NULL) started,
+        count(*) FILTER (WHERE q.status='pending') pending,
+        count(*) FILTER (WHERE q.status IN ('reserved','in_flight')) in_progress,
+        count(*) FILTER (WHERE q.status='succeeded') succeeded,
+        count(*) FILTER (WHERE q.status='failed') failed,
+        count(*) FILTER (WHERE q.status='unknown') unknown
+        SQL;
+
+    /**
+     * Сначала ограничиваем замеры. Для дополнительного ID достаточно знать о его наличии.
+     * @return list<object> Последний элемент за границей страницы служит только для has_more.
+     */
+    public function page(int $project, int $offset, int $limit): array
+    {
+        $counts = self::COUNTS;
+        $rows = DB::select(<<<SQL
+            WITH candidates AS (
+                SELECT id,project_id,import_id,mode,expected FROM runs
+                WHERE project_id=? ORDER BY id DESC LIMIT ? OFFSET ?
+            ), page AS (
+                SELECT *,row_number() OVER (ORDER BY id DESC) position FROM candidates
+            )
+            SELECT r.id,r.project_id,r.import_id,r.mode,r.expected,c.*
+            FROM page r CROSS JOIN LATERAL (
+                SELECT $counts FROM run_requests q WHERE q.run_id=r.id AND r.position < ?
+            ) c ORDER BY r.id DESC
+            SQL, [$project,$limit,$offset,$limit]);
+        foreach ($rows as $index=>$row) {
+            if ($index < $limit - 1) {
+                $this->describe($row);
+            }
+        }
+        return $rows;
+    }
+
     /** Возвращает поля публичного контракта или null для отсутствующего и чужого ID. */
     public function __invoke(int $project, int $id): ?array
     {
         // Учитываем и неуспешные внешние попытки. Сумма известных токенов при
         // incomplete > 0 неполная, отсутствие данных нельзя считать нулевой стоимостью.
-        $row = DB::selectOne(<<<'SQL'
+        $counts = self::COUNTS;
+        $row = DB::selectOne(<<<SQL
             SELECT r.id,r.project_id,r.import_id,r.mode,r.expected,r.live_limit,r.first_used,r.retry_used,
                 CASE WHEN r.live_limit>0 THEN r.live_limit-r.expected/2-r.retry_used END retry_remaining,
                 (SELECT json_build_object('attempts',count(*),'incomplete',count(*) FILTER
@@ -37,27 +75,27 @@ final class RunProgress
                 ) w) waits,
                 (SELECT json_agg(json_build_object('provider',provider,'model',model,'synthetic',synthetic)
                     ORDER BY position) FROM run_providers WHERE run_id=r.id) providers,
-                bool_or(q.first_reserved_at IS NOT NULL) started,
-                count(*) FILTER (WHERE q.status='pending') pending,
-                count(*) FILTER (WHERE q.status IN ('reserved','in_flight')) in_progress,
-                count(*) FILTER (WHERE q.status='succeeded') succeeded,
-                count(*) FILTER (WHERE q.status='failed') failed,
-                count(*) FILTER (WHERE q.status='unknown') unknown
+                $counts
             FROM runs r JOIN run_requests q ON q.run_id=r.id
             WHERE r.project_id=? AND r.id=? GROUP BY r.id
             SQL, [$project,$id]);
         if (!$row) {
             return null;
         }
-        $row->status = self::status($row,$row->started);
-        $row->report_url = "/api/projects/$project/runs/$id/report";
-
-        unset($row->started);
+        $this->describe($row);
         $row->waits = json_decode($row->waits,true,flags:JSON_THROW_ON_ERROR);
         $row->usage = json_decode($row->usage,true,flags:JSON_THROW_ON_ERROR);
         $row->providers = json_decode($row->providers, true, flags: JSON_THROW_ON_ERROR);
-        $row->status_url = "/api/projects/$project/runs/$id";
         return (array) $row;
+    }
+
+    /** Заменяем внутренний признак старта публичным статусом и добавляем ссылки. */
+    private function describe(object $row): void
+    {
+        $row->status = self::status($row, $row->started);
+        unset($row->started);
+        $row->status_url = "/api/projects/$row->project_id/runs/$row->id";
+        $row->report_url = $row->status_url.'/report';
     }
 
     /** Общий статус исполнения не зависит от полноты разбора. */

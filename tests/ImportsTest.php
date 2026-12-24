@@ -126,7 +126,7 @@ final class ImportsTest extends TestCase
         DB::enableQueryLog();
         foreach (array_merge($valid, $invalid) as $id) {
             foreach (['imports', 'runs'] as $resource) {
-                $paths = [['POST', "$id/$resource"], ['GET', "$id/$resource/1"], ['GET', "1/$resource/$id"]];
+                $paths = [['POST', "$id/$resource"], ['GET', "$id/$resource"], ['GET', "$id/$resource/1"], ['GET', "1/$resource/$id"]];
                 if ($resource === 'runs') {
                     $paths[] = ['GET', "$id/runs/1/report"];
                     $paths[] = ['GET', "1/runs/$id/report"];

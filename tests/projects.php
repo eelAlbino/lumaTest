@@ -269,6 +269,18 @@ foreach ([[$runId,0,0], [null,1,0.3333]] as [$target,$hits,$visibility]) {
     }
 }
 
+// После обоих отчётов новые импорт и замер должны открываться с первой страницы.
+foreach (['imports'=>$otherId,'runs'=>$target] as $resource=>$latest) {
+    $response = $spec->paths->{"/api/projects/{project}/$resource"}->get->responses->{200};
+    $page = json_decode(file_get_contents("$base/api/projects/$project/$resource?per_page=1"), flags:JSON_THROW_ON_ERROR);
+    checkHeaders($http_response_header, 200, $response);
+    if (!$validator->validate($page, $response->content->{'application/json'}->schema)->isValid()
+        || !$page->meta->has_more || count($page->data) !== 1 || $page->data[0]->id !== $latest
+        || $page->data[0]->status !== ($resource === 'runs' ? 'completed' : 'ready')) {
+        throw new LogicException($messages['body']);
+    }
+}
+
 $context = stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>6]]);
 $missing = json_decode(file_get_contents("$base/api/projects/$project/runs/".PHP_INT_MAX.'/report',false,$context));
 checkHeaders($http_response_header,404,$report->responses->{404});

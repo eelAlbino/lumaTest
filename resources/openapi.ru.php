@@ -2,6 +2,7 @@
 
 $imports = require __DIR__.'/imports.ru.php';
 $runs = require __DIR__.'/runs.ru.php';
+$projects = require __DIR__.'/projects.ru.php';
 
 return [
     'missingExample'=>['code'=>'missing', 'message'=>$imports['missing']],
@@ -12,6 +13,24 @@ return [
     'runInvalidExample'=>['code'=>'invalid', 'message'=>$runs['invalid'], 'errors'=>['import_id'=>[$runs['invalid']]]],
     'runUnavailableExample'=>['code'=>'run_unavailable', 'message'=>$runs['run_unavailable']],
     'importRead'=>'Один снимок прогресса без текста и пути.',
+    'listImports'=>'Импорты проекта',
+    'listRuns'=>'Замеры проекта',
+    'importsHistory'=>'Сначала большие ID. Счётчики показывают принятые и пропущенные строки. Подробности ошибки доступны по status_url.',
+    'runsHistory'=>'Сначала большие ID. Прогресс исполнения по парам промпт и провайдер. Подробности по status_url, текущий отчёт по report_url доступен и до завершения.',
+    'pageResult' => 'В meta указаны номер и размер страницы. has_more показывает наличие следующей страницы. За концом списка data пуст, has_more равен false.',
+    'pageError' => 'Проверьте параметры страницы. В errors указаны неверные поля.',
+    'projectMissing' => 'ID недопустим или проект отсутствует.',
+    'projectMissingExample' => ['code' => 'missing', 'message' => $projects['missing']],
+    'invalidPage' => ['message'=>$projects['message'], 'errors'=>['per_page'=>[$projects['per_page']]]],
+    'importsPage'=>['data'=>[[
+        'id'=>2,'project_id'=>1,'status'=>'ready','imported_count'=>2,'skipped_count'=>1,
+        'status_url'=>'/api/projects/1/imports/2',
+    ]], 'meta'=>['page'=>1,'per_page'=>20,'has_more'=>false]],
+    'runsPage'=>['data'=>[[
+        'id'=>3,'project_id'=>1,'import_id'=>2,'mode'=>'offline','status'=>'running',
+        'expected'=>4,'pending'=>1,'in_progress'=>1,'succeeded'=>1,'failed'=>1,'unknown'=>0,
+        'status_url'=>'/api/projects/1/runs/3','report_url'=>'/api/projects/1/runs/3/report',
+    ]], 'meta'=>['page'=>1,'per_page'=>20,'has_more'=>false]],
     'runRead'=>'Не раскрываем наличие замера в другом проекте.',
     'runStart'=>'Запустить замер',
     'runRules'=>'Только готовый импорт. В offline обе позиции синтетические. В live первые вызовы зарезервированы отдельно от повторов. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.',

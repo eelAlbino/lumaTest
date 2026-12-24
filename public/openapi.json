@@ -6,6 +6,233 @@
     },
     "paths": {
         "/api/projects/{project}/imports": {
+            "get": {
+                "summary": "Импорты проекта",
+                "description": "Сначала большие ID. Счётчики показывают принятые и пропущенные строки. Подробности ошибки доступны по status_url.",
+                "operationId": "listImports",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "maximum": 2147483647,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "В meta указаны номер и размер страницы. has_more показывает наличие следующей страницы. За концом списка data пуст, has_more равен false.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "status_url",
+                                                    "status",
+                                                    "id",
+                                                    "project_id",
+                                                    "imported_count",
+                                                    "skipped_count"
+                                                ],
+                                                "properties": {
+                                                    "status_url": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "pending",
+                                                            "processing",
+                                                            "ready",
+                                                            "failed"
+                                                        ]
+                                                    },
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "maximum": 9223372036854775807,
+                                                        "minimum": 1
+                                                    },
+                                                    "project_id": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "maximum": 9223372036854775807,
+                                                        "minimum": 1
+                                                    },
+                                                    "imported_count": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    },
+                                                    "skipped_count": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    }
+                                                },
+                                                "type": "object",
+                                                "additionalProperties": false
+                                            },
+                                            "maxItems": 100
+                                        },
+                                        "meta": {
+                                            "required": [
+                                                "page",
+                                                "per_page",
+                                                "has_more"
+                                            ],
+                                            "properties": {
+                                                "page": {
+                                                    "type": "integer",
+                                                    "maximum": 2147483647,
+                                                    "minimum": 1
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "maximum": 100,
+                                                    "minimum": 1
+                                                },
+                                                "has_more": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "id": 2,
+                                            "project_id": 1,
+                                            "status": "ready",
+                                            "imported_count": 2,
+                                            "skipped_count": 1,
+                                            "status_url": "/api/projects/1/imports/2"
+                                        }
+                                    ],
+                                    "meta": {
+                                        "page": 1,
+                                        "per_page": 20,
+                                        "has_more": false
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "ID недопустим или проект отсутствует.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Проект не найден."
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Проверьте параметры страницы. В errors указаны неверные поля.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "minProperties": 1,
+                                            "properties": {
+                                                "page": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "minItems": 1
+                                                },
+                                                "per_page": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "minItems": 1
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "message": "Проверьте данные проекта.",
+                                    "errors": {
+                                        "per_page": [
+                                            "Укажите целое число от 1 до 100."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "post": {
                 "summary": "Загрузить промпты",
                 "description": "TXT UTF-8 до 100 МиБ, строка до 16 КиБ, LF или CRLF. Пробельные строки пропускаются. Ключ чувствителен к регистру и действует в одном проекте.",
@@ -340,11 +567,11 @@
                 }
             }
         },
-        "/api/projects/{project}/imports/{import}": {
+        "/api/projects/{project}/runs": {
             "get": {
-                "summary": "Проверить состояние импорта",
-                "description": "Один снимок прогресса без текста и пути.",
-                "operationId": "00044eaee6b17c41d6af2b568c23126b",
+                "summary": "Замеры проекта",
+                "description": "Сначала большие ID. Прогресс исполнения по парам промпт и провайдер. Подробности по status_url, текущий отчёт по report_url доступен и до завершения.",
+                "operationId": "listRuns",
                 "parameters": [
                     {
                         "name": "project",
@@ -358,97 +585,145 @@
                         }
                     },
                     {
-                        "name": "import",
-                        "in": "path",
-                        "required": true,
+                        "name": "page",
+                        "in": "query",
                         "schema": {
                             "type": "integer",
-                            "format": "int64",
-                            "maximum": 9223372036854775807,
+                            "default": 1,
+                            "maximum": 2147483647,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
                             "minimum": 1
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Учтены только сохранённые пачки. При failed смотрите код и номер строки.",
+                        "description": "В meta указаны номер и размер страницы. has_more показывает наличие следующей страницы. За концом списка data пуст, has_more равен false.",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "required": [
-                                        "data"
+                                        "data",
+                                        "meta"
                                     ],
                                     "properties": {
                                         "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "required": [
+                                                    "status_url",
+                                                    "status",
+                                                    "mode",
+                                                    "report_url",
+                                                    "id",
+                                                    "project_id",
+                                                    "import_id",
+                                                    "expected",
+                                                    "pending",
+                                                    "in_progress",
+                                                    "succeeded",
+                                                    "failed",
+                                                    "unknown"
+                                                ],
+                                                "properties": {
+                                                    "status_url": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "queued",
+                                                            "running",
+                                                            "completed",
+                                                            "completed_with_errors"
+                                                        ]
+                                                    },
+                                                    "mode": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "offline",
+                                                            "live"
+                                                        ]
+                                                    },
+                                                    "report_url": {
+                                                        "type": "string"
+                                                    },
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "maximum": 9223372036854775807,
+                                                        "minimum": 1
+                                                    },
+                                                    "project_id": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "maximum": 9223372036854775807,
+                                                        "minimum": 1
+                                                    },
+                                                    "import_id": {
+                                                        "type": "integer",
+                                                        "format": "int64",
+                                                        "maximum": 9223372036854775807,
+                                                        "minimum": 1
+                                                    },
+                                                    "expected": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    },
+                                                    "pending": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    },
+                                                    "in_progress": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    },
+                                                    "succeeded": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    },
+                                                    "failed": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    },
+                                                    "unknown": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    }
+                                                },
+                                                "type": "object",
+                                                "additionalProperties": false
+                                            },
+                                            "maxItems": 100
+                                        },
+                                        "meta": {
                                             "required": [
-                                                "id",
-                                                "project_id",
-                                                "status",
-                                                "imported_count",
-                                                "skipped_count",
-                                                "error"
+                                                "page",
+                                                "per_page",
+                                                "has_more"
                                             ],
                                             "properties": {
-                                                "id": {
+                                                "page": {
                                                     "type": "integer",
-                                                    "format": "int64",
-                                                    "maximum": 9223372036854775807,
+                                                    "maximum": 2147483647,
                                                     "minimum": 1
                                                 },
-                                                "project_id": {
+                                                "per_page": {
                                                     "type": "integer",
-                                                    "format": "int64",
-                                                    "maximum": 9223372036854775807,
+                                                    "maximum": 100,
                                                     "minimum": 1
                                                 },
-                                                "status": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                        "pending",
-                                                        "processing",
-                                                        "ready",
-                                                        "failed"
-                                                    ]
-                                                },
-                                                "imported_count": {
-                                                    "type": "integer",
-                                                    "minimum": 0
-                                                },
-                                                "skipped_count": {
-                                                    "type": "integer",
-                                                    "minimum": 0
-                                                },
-                                                "error": {
-                                                    "required": [
-                                                        "code",
-                                                        "line",
-                                                        "message"
-                                                    ],
-                                                    "properties": {
-                                                        "code": {
-                                                            "type": "string",
-                                                            "enum": [
-                                                                "empty",
-                                                                "too_long",
-                                                                "encoding",
-                                                                "nul",
-                                                                "bom",
-                                                                "separator",
-                                                                "storage"
-                                                            ]
-                                                        },
-                                                        "line": {
-                                                            "type": "integer",
-                                                            "nullable": true,
-                                                            "minimum": 1
-                                                        },
-                                                        "message": {
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "type": "object",
-                                                    "nullable": true,
-                                                    "additionalProperties": false
+                                                "has_more": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "type": "object",
@@ -459,20 +734,34 @@
                                     "additionalProperties": false
                                 },
                                 "example": {
-                                    "data": {
-                                        "id": 7,
-                                        "project_id": 42,
-                                        "status": "ready",
-                                        "imported_count": 3,
-                                        "skipped_count": 1,
-                                        "error": null
+                                    "data": [
+                                        {
+                                            "id": 3,
+                                            "project_id": 1,
+                                            "import_id": 2,
+                                            "mode": "offline",
+                                            "status": "running",
+                                            "expected": 4,
+                                            "pending": 1,
+                                            "in_progress": 1,
+                                            "succeeded": 1,
+                                            "failed": 1,
+                                            "unknown": 0,
+                                            "status_url": "/api/projects/1/runs/3",
+                                            "report_url": "/api/projects/1/runs/3/report"
+                                        }
+                                    ],
+                                    "meta": {
+                                        "page": 1,
+                                        "per_page": 20,
+                                        "has_more": false
                                     }
                                 }
                             }
                         }
                     },
                     "404": {
-                        "description": "Проект или импорт не найден.",
+                        "description": "ID недопустим или проект отсутствует.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -496,300 +785,13 @@
                                 },
                                 "example": {
                                     "code": "missing",
-                                    "message": "Ресурс не найден."
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/projects": {
-            "post": {
-                "summary": "Создать проект",
-                "description": "Каждый POST создаёт новый проект. Передайте от 0 до 50 конкурентов и до 20 алиасов на участника. Имена и алиасы уникальны в проекте без учёта регистра после NFC и очистки пробелов. Домены также уникальны. Конфликт отмечается на втором поле, сначала проверяется бренд. ID — положительные целые до 9223372036854775807.",
-                "operationId": "f662bdd735ad7f6fdff783466f298bb3",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "brand",
-                                    "competitors"
-                                ],
-                                "properties": {
-                                    "brand": {
-                                        "required": [
-                                            "name",
-                                            "domain"
-                                        ],
-                                        "properties": {
-                                            "name": {
-                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                "type": "string",
-                                                "minLength": 1
-                                            },
-                                            "domain": {
-                                                "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
-                                                "type": "string",
-                                                "nullable": false,
-                                                "minLength": 1
-                                            },
-                                            "aliases": {
-                                                "type": "array",
-                                                "items": {
-                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                    "type": "string",
-                                                    "minLength": 1
-                                                },
-                                                "maxItems": 20
-                                            }
-                                        },
-                                        "type": "object",
-                                        "additionalProperties": false
-                                    },
-                                    "competitors": {
-                                        "type": "array",
-                                        "items": {
-                                            "required": [
-                                                "name"
-                                            ],
-                                            "properties": {
-                                                "name": {
-                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                    "type": "string",
-                                                    "minLength": 1
-                                                },
-                                                "domain": {
-                                                    "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
-                                                    "type": "string",
-                                                    "nullable": true,
-                                                    "minLength": 1
-                                                },
-                                                "aliases": {
-                                                    "type": "array",
-                                                    "items": {
-                                                        "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                    },
-                                                    "maxItems": 20
-                                                }
-                                            },
-                                            "type": "object",
-                                            "additionalProperties": false
-                                        },
-                                        "maxItems": 50,
-                                        "minItems": 0
-                                    }
-                                },
-                                "type": "object",
-                                "additionalProperties": false
-                            },
-                            "examples": {
-                                "create": {
-                                    "summary": "Создание проекта",
-                                    "value": {
-                                        "brand": {
-                                            "name": "Северный Ветер",
-                                            "domain": "www.Sever-Veter.ru.",
-                                            "aliases": [
-                                                "Сев. Ветер",
-                                                "СеверныйВетер"
-                                            ]
-                                        },
-                                        "competitors": [
-                                            {
-                                                "name": "Южный Ветер",
-                                                "domain": "yug.example"
-                                            },
-                                            {
-                                                "name": "Штиль"
-                                            }
-                                        ]
-                                    }
-                                },
-                                "collision": {
-                                    "summary": "Алиас занят брендом",
-                                    "value": {
-                                        "brand": {
-                                            "name": "Северный Ветер",
-                                            "domain": "www.Sever-Veter.ru.",
-                                            "aliases": [
-                                                "Сев. Ветер",
-                                                "СеверныйВетер"
-                                            ]
-                                        },
-                                        "competitors": [
-                                            {
-                                                "name": "Южный Ветер",
-                                                "domain": "yug.example",
-                                                "aliases": [
-                                                    "сев.  ветер"
-                                                ]
-                                            },
-                                            {
-                                                "name": "Штиль"
-                                            }
-                                        ]
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "Проект создан. Сохраните data.id для импорта.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "properties": {
-                                        "data": {
-                                            "required": [
-                                                "id",
-                                                "brand",
-                                                "competitors"
-                                            ],
-                                            "properties": {
-                                                "id": {
-                                                    "type": "integer",
-                                                    "format": "int64",
-                                                    "maximum": 9223372036854775807,
-                                                    "minimum": 1
-                                                },
-                                                "brand": {
-                                                    "required": [
-                                                        "id",
-                                                        "name",
-                                                        "domain",
-                                                        "aliases"
-                                                    ],
-                                                    "properties": {
-                                                        "id": {
-                                                            "type": "integer",
-                                                            "format": "int64",
-                                                            "maximum": 9223372036854775807,
-                                                            "minimum": 1
-                                                        },
-                                                        "name": {
-                                                            "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                            "type": "string",
-                                                            "maxLength": 150,
-                                                            "minLength": 1
-                                                        },
-                                                        "domain": {
-                                                            "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
-                                                            "type": "string",
-                                                            "nullable": false,
-                                                            "maxLength": 253,
-                                                            "minLength": 1
-                                                        },
-                                                        "aliases": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                                "type": "string",
-                                                                "maxLength": 150,
-                                                                "minLength": 1
-                                                            },
-                                                            "maxItems": 20
-                                                        }
-                                                    },
-                                                    "type": "object",
-                                                    "additionalProperties": false
-                                                },
-                                                "competitors": {
-                                                    "type": "array",
-                                                    "items": {
-                                                        "required": [
-                                                            "id",
-                                                            "name",
-                                                            "domain",
-                                                            "aliases"
-                                                        ],
-                                                        "properties": {
-                                                            "id": {
-                                                                "type": "integer",
-                                                                "format": "int64",
-                                                                "maximum": 9223372036854775807,
-                                                                "minimum": 1
-                                                            },
-                                                            "name": {
-                                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                                "type": "string",
-                                                                "maxLength": 150,
-                                                                "minLength": 1
-                                                            },
-                                                            "domain": {
-                                                                "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
-                                                                "type": "string",
-                                                                "nullable": true,
-                                                                "maxLength": 253,
-                                                                "minLength": 1
-                                                            },
-                                                            "aliases": {
-                                                                "type": "array",
-                                                                "items": {
-                                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
-                                                                    "type": "string",
-                                                                    "maxLength": 150,
-                                                                    "minLength": 1
-                                                                },
-                                                                "maxItems": 20
-                                                            }
-                                                        },
-                                                        "type": "object",
-                                                        "additionalProperties": false
-                                                    },
-                                                    "maxItems": 50,
-                                                    "minItems": 0
-                                                }
-                                            },
-                                            "type": "object",
-                                            "additionalProperties": false
-                                        }
-                                    },
-                                    "type": "object",
-                                    "additionalProperties": false
-                                },
-                                "example": {
-                                    "data": {
-                                        "id": 42,
-                                        "brand": {
-                                            "id": 101,
-                                            "name": "Северный Ветер",
-                                            "domain": "sever-veter.ru",
-                                            "aliases": [
-                                                "Сев. Ветер",
-                                                "СеверныйВетер"
-                                            ]
-                                        },
-                                        "competitors": [
-                                            {
-                                                "id": 102,
-                                                "name": "Южный Ветер",
-                                                "domain": "yug.example",
-                                                "aliases": []
-                                            },
-                                            {
-                                                "id": 103,
-                                                "name": "Штиль",
-                                                "domain": null,
-                                                "aliases": []
-                                            }
-                                        ]
-                                    }
+                                    "message": "Проект не найден."
                                 }
                             }
                         }
                     },
                     "422": {
-                        "description": "Проект не создан. Ключ ошибки указывает путь к полю.",
+                        "description": "Проверьте параметры страницы. В errors указаны неверные поля.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -803,14 +805,24 @@
                                         },
                                         "errors": {
                                             "minProperties": 1,
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "array",
-                                                "items": {
-                                                    "type": "string"
+                                            "properties": {
+                                                "page": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "minItems": 1
                                                 },
-                                                "minItems": 1
-                                            }
+                                                "per_page": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "minItems": 1
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
                                         }
                                     },
                                     "type": "object",
@@ -819,8 +831,8 @@
                                 "example": {
                                     "message": "Проверьте данные проекта.",
                                     "errors": {
-                                        "competitors.0.aliases.0": [
-                                            "Этот вариант уже используется основным брендом."
+                                        "per_page": [
+                                            "Укажите целое число от 1 до 100."
                                         ]
                                     }
                                 }
@@ -828,62 +840,7 @@
                         }
                     }
                 }
-            }
-        },
-        "/api/ready": {
-            "get": {
-                "summary": "Проверить готовность API",
-                "description": "Проверяет PostgreSQL и Redis за четыре секунды. Состояние обработчика очереди не проверяется.",
-                "operationId": "1d80c9e5ea7025112be1bf91cfded7d6",
-                "responses": {
-                    "200": {
-                        "description": "Обе зависимости ответили.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "required": [
-                                        "ready"
-                                    ],
-                                    "properties": {
-                                        "ready": {
-                                            "type": "boolean"
-                                        }
-                                    },
-                                    "type": "object",
-                                    "additionalProperties": false
-                                },
-                                "example": {
-                                    "ready": true
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "Проверка завершилась ошибкой или истекло время ожидания.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "required": [
-                                        "ready"
-                                    ],
-                                    "properties": {
-                                        "ready": {
-                                            "type": "boolean"
-                                        }
-                                    },
-                                    "type": "object",
-                                    "additionalProperties": false
-                                },
-                                "example": {
-                                    "ready": false
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/projects/{project}/runs": {
+            },
             "post": {
                 "summary": "Запустить замер",
                 "description": "Только готовый импорт. В offline обе позиции синтетические. В live первые вызовы зарезервированы отдельно от повторов. Новый ключ создаёт новый замер. Ключ чувствителен к регистру и действует в рамках проекта отдельно от импорта.",
@@ -1683,6 +1640,549 @@
                                 "example": {
                                     "code": "run_unavailable",
                                     "message": "Замер недоступен. Повторите с тем же ключом."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/projects/{project}/imports/{import}": {
+            "get": {
+                "summary": "Проверить состояние импорта",
+                "description": "Один снимок прогресса без текста и пути.",
+                "operationId": "00044eaee6b17c41d6af2b568c23126b",
+                "parameters": [
+                    {
+                        "name": "project",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "import",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Учтены только сохранённые пачки. При failed смотрите код и номер строки.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "project_id",
+                                                "status",
+                                                "imported_count",
+                                                "skipped_count",
+                                                "error"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "project_id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "status": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "pending",
+                                                        "processing",
+                                                        "ready",
+                                                        "failed"
+                                                    ]
+                                                },
+                                                "imported_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "skipped_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "error": {
+                                                    "required": [
+                                                        "code",
+                                                        "line",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "empty",
+                                                                "too_long",
+                                                                "encoding",
+                                                                "nul",
+                                                                "bom",
+                                                                "separator",
+                                                                "storage"
+                                                            ]
+                                                        },
+                                                        "line": {
+                                                            "type": "integer",
+                                                            "nullable": true,
+                                                            "minimum": 1
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "nullable": true,
+                                                    "additionalProperties": false
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 7,
+                                        "project_id": 42,
+                                        "status": "ready",
+                                        "imported_count": 3,
+                                        "skipped_count": 1,
+                                        "error": null
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Проект или импорт не найден.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "code",
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "enum": [
+                                                "missing"
+                                            ]
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "code": "missing",
+                                    "message": "Ресурс не найден."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/projects": {
+            "post": {
+                "summary": "Создать проект",
+                "description": "Каждый POST создаёт новый проект. Передайте от 0 до 50 конкурентов и до 20 алиасов на участника. Имена и алиасы уникальны в проекте без учёта регистра после NFC и очистки пробелов. Домены также уникальны. Конфликт отмечается на втором поле, сначала проверяется бренд. ID — положительные целые до 9223372036854775807.",
+                "operationId": "f662bdd735ad7f6fdff783466f298bb3",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "brand",
+                                    "competitors"
+                                ],
+                                "properties": {
+                                    "brand": {
+                                        "required": [
+                                            "name",
+                                            "domain"
+                                        ],
+                                        "properties": {
+                                            "name": {
+                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "domain": {
+                                                "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                "type": "string",
+                                                "nullable": false,
+                                                "minLength": 1
+                                            },
+                                            "aliases": {
+                                                "type": "array",
+                                                "items": {
+                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                },
+                                                "maxItems": 20
+                                            }
+                                        },
+                                        "type": "object",
+                                        "additionalProperties": false
+                                    },
+                                    "competitors": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "name"
+                                            ],
+                                            "properties": {
+                                                "name": {
+                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                },
+                                                "domain": {
+                                                    "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                    "type": "string",
+                                                    "nullable": true,
+                                                    "minLength": 1
+                                                },
+                                                "aliases": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                    },
+                                                    "maxItems": 20
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        },
+                                        "maxItems": 50,
+                                        "minItems": 0
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            },
+                            "examples": {
+                                "create": {
+                                    "summary": "Создание проекта",
+                                    "value": {
+                                        "brand": {
+                                            "name": "Северный Ветер",
+                                            "domain": "www.Sever-Veter.ru.",
+                                            "aliases": [
+                                                "Сев. Ветер",
+                                                "СеверныйВетер"
+                                            ]
+                                        },
+                                        "competitors": [
+                                            {
+                                                "name": "Южный Ветер",
+                                                "domain": "yug.example"
+                                            },
+                                            {
+                                                "name": "Штиль"
+                                            }
+                                        ]
+                                    }
+                                },
+                                "collision": {
+                                    "summary": "Алиас занят брендом",
+                                    "value": {
+                                        "brand": {
+                                            "name": "Северный Ветер",
+                                            "domain": "www.Sever-Veter.ru.",
+                                            "aliases": [
+                                                "Сев. Ветер",
+                                                "СеверныйВетер"
+                                            ]
+                                        },
+                                        "competitors": [
+                                            {
+                                                "name": "Южный Ветер",
+                                                "domain": "yug.example",
+                                                "aliases": [
+                                                    "сев.  ветер"
+                                                ]
+                                            },
+                                            {
+                                                "name": "Штиль"
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Проект создан. Сохраните data.id для импорта.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "required": [
+                                                "id",
+                                                "brand",
+                                                "competitors"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "maximum": 9223372036854775807,
+                                                    "minimum": 1
+                                                },
+                                                "brand": {
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "domain",
+                                                        "aliases"
+                                                    ],
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer",
+                                                            "format": "int64",
+                                                            "maximum": 9223372036854775807,
+                                                            "minimum": 1
+                                                        },
+                                                        "name": {
+                                                            "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                            "type": "string",
+                                                            "maxLength": 150,
+                                                            "minLength": 1
+                                                        },
+                                                        "domain": {
+                                                            "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                            "type": "string",
+                                                            "nullable": false,
+                                                            "maxLength": 253,
+                                                            "minLength": 1
+                                                        },
+                                                        "aliases": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                                "type": "string",
+                                                                "maxLength": 150,
+                                                                "minLength": 1
+                                                            },
+                                                            "maxItems": 20
+                                                        }
+                                                    },
+                                                    "type": "object",
+                                                    "additionalProperties": false
+                                                },
+                                                "competitors": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "domain",
+                                                            "aliases"
+                                                        ],
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "format": "int64",
+                                                                "maximum": 9223372036854775807,
+                                                                "minimum": 1
+                                                            },
+                                                            "name": {
+                                                                "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                                "type": "string",
+                                                                "maxLength": 150,
+                                                                "minLength": 1
+                                                            },
+                                                            "domain": {
+                                                                "description": "Без схемы, порта, пути, логина и IP. IDNA, нижний регистр, одна конечная точка допустима, все начальные www удаляются. От двух меток до 63 байт каждая, всего до 253 байт.",
+                                                                "type": "string",
+                                                                "nullable": true,
+                                                                "maxLength": 253,
+                                                                "minLength": 1
+                                                            },
+                                                            "aliases": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "description": "От 1 до 150 символов после NFC и очистки пробелов. NUL запрещён.",
+                                                                    "type": "string",
+                                                                    "maxLength": 150,
+                                                                    "minLength": 1
+                                                                },
+                                                                "maxItems": 20
+                                                            }
+                                                        },
+                                                        "type": "object",
+                                                        "additionalProperties": false
+                                                    },
+                                                    "maxItems": 50,
+                                                    "minItems": 0
+                                                }
+                                            },
+                                            "type": "object",
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": 42,
+                                        "brand": {
+                                            "id": 101,
+                                            "name": "Северный Ветер",
+                                            "domain": "sever-veter.ru",
+                                            "aliases": [
+                                                "Сев. Ветер",
+                                                "СеверныйВетер"
+                                            ]
+                                        },
+                                        "competitors": [
+                                            {
+                                                "id": 102,
+                                                "name": "Южный Ветер",
+                                                "domain": "yug.example",
+                                                "aliases": []
+                                            },
+                                            {
+                                                "id": 103,
+                                                "name": "Штиль",
+                                                "domain": null,
+                                                "aliases": []
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Проект не создан. Ключ ошибки указывает путь к полю.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "minProperties": 1,
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "minItems": 1
+                                            }
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "message": "Проверьте данные проекта.",
+                                    "errors": {
+                                        "competitors.0.aliases.0": [
+                                            "Этот вариант уже используется основным брендом."
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/ready": {
+            "get": {
+                "summary": "Проверить готовность API",
+                "description": "Проверяет PostgreSQL и Redis за четыре секунды. Состояние обработчика очереди не проверяется.",
+                "operationId": "1d80c9e5ea7025112be1bf91cfded7d6",
+                "responses": {
+                    "200": {
+                        "description": "Обе зависимости ответили.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "ready"
+                                    ],
+                                    "properties": {
+                                        "ready": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "ready": true
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Проверка завершилась ошибкой или истекло время ожидания.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "ready"
+                                    ],
+                                    "properties": {
+                                        "ready": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                },
+                                "example": {
+                                    "ready": false
                                 }
                             }
                         }

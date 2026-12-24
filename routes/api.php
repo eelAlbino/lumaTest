@@ -9,6 +9,8 @@ Route::post('/projects', App\Http\ProjectController::class);
 
 // До SQL и приведения к int исключаем переполнение и ведущие нули (ImportsTest::testRange).
 $id = PositiveBigint::pattern();
+Route::get('/projects/{project}/imports', [App\Http\HistoryController::class, 'imports'])->where('project', $id);
+Route::get('/projects/{project}/runs', [App\Http\HistoryController::class, 'runs'])->where('project', $id);
 Route::post('/projects/{project}/imports', [App\Http\ImportController::class, 'store'])->where('project', $id);
 Route::get('/projects/{project}/imports/{import}', [App\Http\ImportController::class, 'show'])->where(['project' => $id, 'import' => $id]);
 Route::post('/projects/{project}/runs', [App\Http\RunController::class, 'store'])->where('project', $id);

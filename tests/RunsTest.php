@@ -611,6 +611,97 @@ final class RunsTest extends TestCase
         self::assertSame([1,1,1,null],[$status['unknown'],$status['first_used'],$status['usage']['incomplete'],$status['usage']['total']]);
     }
 
+    /** Запрос через ядро. Ответ списка проверяем до преобразования JSON в массив. */
+    private function readHistory(string $url, int $status = 200): array
+    {
+        $response = $this->http->handle(Request::create($url, server:['HTTP_ACCEPT'=>'application/json']));
+        self::assertSame($status, $response->getStatusCode(), $url);
+        $body = json_decode($response->getContent(), flags:JSON_THROW_ON_ERROR);
+        if (preg_match('~/([^/?]+)(?:\?.*)?$~', $url, $match) && in_array($match[1], ['imports','runs'], true)) {
+            $spec = json_decode(file_get_contents(public_path('openapi.json')));
+            $operation = $spec->paths->{"/api/projects/{project}/$match[1]"}->get;
+            $media = $operation->responses->$status->content->{'application/json'};
+            $validator = new Opis\JsonSchema\Validator();
+            self::assertTrue($validator->validate($body, $media->schema)->isValid(), $url);
+            self::assertTrue($validator->validate($media->example, $media->schema)->isValid());
+        }
+        return json_decode($response->getContent(), true);
+    }
+
+    /** Чужие записи новее обеих своих. Размер страницы не меняет число обращений к БД. */
+    public function testHistoryPages(): void
+    {
+        $project = $this->project;
+        $first = $this->post(202);
+        $imports = [$this->import];
+        $this->import = $this->dataset();
+        array_unshift($imports, $this->import);
+        $second = $this->post(202, 'second');
+        $this->project = DB::scalar('insert into projects default values returning id');
+        foreach (['imports','runs'] as $path) {
+            self::assertSame(['data'=>[], 'meta'=>['page'=>1,'per_page'=>20,'has_more'=>false]],
+                $this->readHistory("/api/projects/$this->project/$path"));
+        }
+        $this->import = $this->dataset();
+        $this->post(202);
+        foreach (['imports'=>$imports, 'runs'=>[$second['id'],$first['id']]] as $path=>$ids) {
+            $url = "/api/projects/$project/$path";
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $one = $this->readHistory("$url?per_page=1");
+            $queries = count(DB::getQueryLog());
+            DB::flushQueryLog();
+            $all = $this->readHistory("$url?per_page=100")['data'];
+            self::assertCount($queries, DB::getQueryLog());
+            DB::disableQueryLog();
+            self::assertSame($ids, array_column($all, 'id'));
+            self::assertSame(['data'=>[$all[0]],'meta'=>['page'=>1,'per_page'=>1,'has_more'=>true]], $one);
+            self::assertSame(['data'=>[$all[1]],'meta'=>['page'=>2,'per_page'=>1,'has_more'=>false]],
+                $this->readHistory("$url?page=2&per_page=1"));
+            self::assertSame([], $this->readHistory("$url?page=2147483647&per_page=100")['data']);
+            foreach ($all as $row) {
+                self::assertSame("$url/".$row['id'], $row['status_url']);
+                $detail = $this->readHistory($row['status_url'])['data'];
+                if ($path === 'runs') {
+                    $this->readHistory($row['report_url']);
+                } else {
+                    $detail['status_url'] = $row['status_url'];
+                }
+                self::assertEquals($row, array_intersect_key($detail, $row));
+            }
+        }
+    }
+
+    /** Ошибки маршрутизации, отсутствующий проект и недопустимые параметры страницы. */
+    public function testHistoryValidation(): void
+    {
+        foreach (['imports','runs'] as $path) {
+            foreach (['0','-1','01','abc',PHP_INT_MAX,'9223372036854775808'] as $id) {
+                self::assertSame('missing', $this->readHistory("/api/projects/$id/$path", 404)['code']);
+            }
+            foreach (['page=0','page=2147483648','page=1.5','per_page=','per_page=101','per_page[]=1'] as $query) {
+                $error = $this->readHistory("/api/projects/$this->project/$path?$query", 422);
+                self::assertArrayHasKey(strtok($query,'=['), $error['errors']);
+            }
+        }
+    }
+
+    /** После первого успеха меняем режим, чтобы остальные задания завершились ошибкой без сети. */
+    public function testHistoryProgress(): void
+    {
+        $run = $this->post(202);
+        $url = "/api/projects/$this->project/runs";
+        foreach (DB::table('run_requests')->where('run_id',$run['id'])->pluck('id') as $id) {
+            (new ExecuteRequest($id,1))->handle(new Delivery(),new Offline());
+            config(['runs.mode'=>'live']);
+            $row = $this->readHistory($url)['data'][0];
+            $detail = $this->readHistory($run['status_url'])['data'];
+            self::assertEquals($row, array_intersect_key($detail, $row));
+            self::assertSame($row['pending'] ? 'running' : 'completed_with_errors', $row['status']);
+        }
+        self::assertSame([1,3], [$row['succeeded'],$row['failed']]);
+    }
+
     protected function tearDown(): void
     {
         restore_error_handler();

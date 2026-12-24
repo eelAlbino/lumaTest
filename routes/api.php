@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/ready', ReadyController::class);
 Route::post('/projects', App\Http\ProjectController::class);
+Route::get('/projects', [App\Http\ProjectController::class, 'index']);
+Route::get('/projects/{project}', [App\Http\ProjectController::class, 'show']);
 
 // До SQL и приведения к int исключаем переполнение и ведущие нули (ImportsTest::testRange).
 $id = PositiveBigint::pattern();

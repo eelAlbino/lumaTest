@@ -17,10 +17,11 @@
 | Что проверяем | Штатный случай | Ошибка или граница | Где принято решение |
 |---|---|---|---|
 | Словарь | [Проект с алиасами](ProjectsTest.php#L49) и [без конкурентов](ProjectsTest.php#L148) | [Коллизия](ProjectsTest.php#L71), [типы и лишние поля](ProjectsTest.php#L82), [NFC и домены](ProjectsTest.php#L129) | [Поля](../app/Http/ProjectRequest.php), [нормализация](../app/Projects/Dictionary.php) |
+| Чтение проектов | [Страницы за один запрос](ProjectsTest.php#L251), [словарь как в POST](ProjectsTest.php#L283) | [Параметры страницы](ProjectsTest.php#L274), [неверные ID](ProjectsTest.php#L297) | [Выборка](../app/Projects/ReadProjects.php), [оба GET по HTTP и схемы](projects.php#L125) |
 | Целостность | [1071 имя за 53 запроса](ProjectsTest.php#L160) | [Прямая запись в БД](ProjectsTest.php#L188), [откат после вставки](ProjectsTest.php#L223) | [Создание проекта](../app/Projects/CreateProject.php) |
 | ID в URL | [Проверка диапазона](ImportsTest.php#L120) и [максимум bigint в SQL](ImportsTest.php#L152) | [Переполнение даёт 404 без SQL](ImportsTest.php#L147) | [Маршруты](../routes/api.php), [диапазон](../app/Http/PositiveBigint.php) |
 | Регистрация файла | [Один ключ через HTTP и CLI](ImportsTest.php#L67) | [Неверный ключ и чужой проект](ImportsTest.php#L241), [сбой загрузки](ImportsTest.php#L260), [размер тела](ImportsTest.php#L275) | [Контроллер](../app/Http/ImportController.php), [регистрация](../app/Imports/RegisterImport.php) |
-| Размер строки TXT | [До 16 384 байт UTF-8 через HTTP и CLI](ImportsTest.php#L162) | [16 385 байт](ImportsTest.php#L167), [неверный лимит в POST импорта](OpenApiTest.php#L190) | [Подсчёт байтов](../app/Imports/ImportBatch.php#L74), [описание POST](../public/openapi.json#L11) |
+| Размер строки TXT | [До 16 384 байт UTF-8 через HTTP и CLI](ImportsTest.php#L162) | [16 385 байт](ImportsTest.php#L167), [неверный лимит в POST импорта](OpenApiTest.php#L191) | [Подсчёт байтов](../app/Imports/ImportBatch.php#L74), [описание POST](../public/openapi.json#L11) |
 | Чтение пачки | [Пробелы, повторы и строка «0»](ImportsTest.php#L67) | [Ошибка на строке 502](ImportsTest.php#L166), [откат позиции](ImportsTest.php#L292), [потеря копии](ImportsTest.php#L199) | [Чтение и фиксация](../app/Imports/ImportBatch.php) |
 | Доставка | [Очистка сохраняет активный файл](ImportsTest.php#L94) | [Сбой публикации после commit](ImportsTest.php#L218) | [Диспетчер](../app/Console/Commands/DispatchWork.php), [очистка](../app/Console/Commands/CleanImports.php) |
 
@@ -49,7 +50,7 @@
 | Учёт | [Детализация без двойного счёта](ProvidersTest.php#L241) | [Финансовое ограничение при 429](ProvidersTest.php#L39) | [Результат попытки](../app/Providers/Result.php), [коды OpenAI](../app/Providers/OpenAI.php) |
 | Заглушка | [Выбор из словаря проекта](ProvidersTest.php#L219) | [Границы случайных 429 и 500](ProvidersTest.php#L161) | [Режимы demo и random](../app/Providers/Stub.php) |
 | Факты ответа | [Повторный разбор без генерации](RunsTest.php#L106) | [Сбой первого разбора](RunsTest.php#L160), [чужой бренд](RunsTest.php#L191) | [Замена фактов](../app/Parser/ParseAnswer.php), [команда восстановления](../app/Console/Commands/ParseAnswers.php) |
-| OpenAPI | [Маршруты и параметры](OpenApiTest.php#L89), [статусы и Location](OpenApiTest.php#L13) | [Испорченные примеры](OpenApiTest.php#L48), [реальные ошибки ядра](ChecksError.php) | [Сборка](../tools/openapi.php), [операции](../app/OpenApi/Operations/), [публичная схема](../public/openapi.json) |
+| OpenAPI | [Маршруты и параметры](OpenApiTest.php#L90), [статусы и Location](OpenApiTest.php#L13) | [Испорченные примеры](OpenApiTest.php#L49), [реальные ошибки ядра](ChecksError.php) | [Сборка](../tools/openapi.php), [операции](../app/OpenApi/Operations/), [публичная схема](../public/openapi.json) |
 
 ### Отчёт и миграции
 

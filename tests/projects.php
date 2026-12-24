@@ -101,6 +101,7 @@ foreach (['create' => 201, 'collision' => 422] as $example => $status) {
     $expected = $response->example;
     if ($status === 201) {
         $project = $actual->data->id;
+        $created = $actual;
         $expected->data->id = $actual->data->id;
         $expected->data->brand->id = $actual->data->brand->id;
         foreach ($expected->data->competitors as $i => $item) {
@@ -116,6 +117,33 @@ foreach (['create' => 201, 'collision' => 422] as $example => $status) {
         }
     }
     if (json_encode($actual) !== json_encode($expected)) {
+        throw new LogicException($messages['body']);
+    }
+}
+
+// На локальном стенде только что созданный проект должен быть первым.
+foreach ([
+    ['/api/projects', '?per_page=1', 200],
+    ['/api/projects', '?per_page=101', 422],
+    ['/api/projects/{project}', "/$project", 200],
+    ['/api/projects/{project}', '/0', 404],
+] as [$path, $suffix, $status]) {
+    $response = $spec->paths->$path->get->responses->$status;
+    $context = stream_context_create(['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' => 'Accept: application/json']]);
+    $body = file_get_contents('http://127.0.0.1:8000/api/projects'.$suffix, false, $context);
+    checkHeaders($http_response_header, $status, $response);
+    $actual = json_decode($body, flags: JSON_THROW_ON_ERROR);
+    $json = $response->content->{'application/json'};
+    schemaTypes($json->schema);
+    if (!$validator->validate($actual, $json->schema)->isValid()) {
+        throw new LogicException(sprintf($messages['schema'], $status, $path));
+    }
+    $matches = match (true) {
+        $status !== 200 => $actual == $json->example,
+        $path === '/api/projects' => $actual->data[0]->id === $project,
+        default => $actual == $created,
+    };
+    if (!$matches) {
         throw new LogicException($messages['body']);
     }
 }

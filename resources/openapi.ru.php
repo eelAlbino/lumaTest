@@ -4,6 +4,14 @@ $imports = require __DIR__.'/imports.ru.php';
 $runs = require __DIR__.'/runs.ru.php';
 
 return [
+    'listProjects' => 'Список проектов',
+    'listRules' => 'Локально без авторизации видны все проекты. Сначала большие ID. Для каждого проекта указаны его ID, имя и домен основного бренда.',
+    'pageResult' => 'В meta указаны номер и размер страницы. has_more показывает наличие следующей страницы. За концом списка data пуст, has_more равен false.',
+    'pageError' => 'Проверьте параметры страницы. В errors указаны неверные поля.',
+    'showProject' => 'Открыть словарь проекта',
+    'dictionary' => 'Тот же формат, что при создании. Конкуренты и алиасы идут в порядке ввода.',
+    'projectMissing' => 'ID недопустим или проект отсутствует.',
+    'projectMissingExample' => ['code' => 'missing', 'message' => (require __DIR__.'/projects.ru.php')['missing']],
     'missingExample'=>['code'=>'missing', 'message'=>$imports['missing']],
     'largeExample'=>['code'=>'large', 'message'=>$imports['large']],
     'invalidUploadExample'=>['code'=>'invalid', 'message'=>$imports['invalid']],

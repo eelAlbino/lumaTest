@@ -22,8 +22,8 @@ use OpenApi\Attributes as OA;
             new OA\Property(property:'import_id', type:'integer', format:'int64', minimum:1, maximum:PHP_INT_MAX, example:1),
         ])),
     responses:[
-        new Accepted('@runAccepted', new RunContent(), '@runLocation'),
-        new Accepted('@runRepeat', new RunContent(), '@runLocation', 200),
+        new Accepted('@runAccepted', new RunContent()),
+        new Accepted('@runRepeat', new RunContent(), 200),
         new Failure(404, '@runMissing', 'missing'),
         new Conflict('@runConflict', ['idempotency_conflict','import_not_ready']),
         new OA\Response(response:422, description:'@runInvalid',content:new OA\JsonContent(

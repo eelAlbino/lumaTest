@@ -22,8 +22,8 @@ use OpenApi\Attributes as OA;
             new OA\Property(property:'file', type:'string', format:'binary'),
         ]))),
     responses:[
-        new Accepted('@accepted', new ImportContent(), '@link'),
-        new Accepted('@repeat', new ImportContent(), '@link', 200),
+        new Accepted('@accepted', new ImportContent()),
+        new Accepted('@repeat', new ImportContent(), 200),
         new Failure(404, '@missing', 'missing'),
         new Conflict('@conflict', ['idempotency_conflict']),
         new Failure(413, '@large', 'large'),

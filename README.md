@@ -197,6 +197,10 @@ docker compose exec -T app php tests/worker.php
 
 Откройте http://127.0.0.1:18228/docs/ и разверните GET /api/ready. Нажмите Try it out и Execute. Сравните результат с примерами 200 и 503. Стили и скрипт поставляются из Composer, внешний валидатор отключён.
 
+Для просмотра полей выберите **Schema** рядом с **Example Value** в теле запроса или ответе нужного статуса. Раскройте вложенные объекты и элементы массивов. Например, в ответе 200 отчёта сравните видимость в `data.providers[].visibility` и `data.top_competitors[].visibility`. У первой доли знаменатель берётся из позиции, у второй — из `ranking_scope`. Вернуться к примеру можно через **Example Value**. Параметры запроса описаны в Parameters, заголовок Location — в Headers ответа.
+
+Названия и описания редактируйте в [каталоге полей](resources/openapi-fields.ru.php). Найдите ключ `summary` операции до перевода, например `@reportTitle`, затем HTTP-статус, `request` или имя параметра. У каждого узла первые два значения — `title` и `description`. Для свойств используйте их имена, для элементов массива — `items`, для значений словаря — `additionalProperties`, для вариантов — `oneOf.0`, `oneOf.1` в порядке схемы. При перестановке вариантов сверьте их смысл. [Обход схем](tools/schema-text.php) выполняется после swagger-php до подстановки переводов. JSON вручную не редактируйте.
+
 [Генератор](tools/openapi.php) сканирует только [app/OpenApi](app/OpenApi). Общие метаданные находятся в Specification. Для нового маршрута из [routes/api.php](routes/api.php) добавьте атрибут на класс в Operations с тем же именем ресурса, что у контроллера. Укажите метод, полный путь с /api, уникальный operationId и обязательные параметры пути. Существующие ID закреплены явно, чтобы перенос классов не менял клиентский контракт. Для тел используйте Schemas, для общих параметров и ответов — Parameters и Responses. Добавьте тексты по ключам @ в [русский каталог](resources/openapi.ru.php), данные примеров проектов — в [project-examples.php](resources/project-examples.php).
 
 В CI [OpenApiTest](tests/OpenApiTest.php) сравнивает routes Laravel с paths в обе стороны. Берём все маршруты /api, исключая автоматически добавленный к GET метод HEAD. Служебные пути вне префикса, включая статические /docs/ и /openapi.json, не являются операциями API. Локальные ссылки проверяются по JSON Pointer. Добавьте HTTP-сценарий в [projects.php](tests/projects.php) или [ready.php](tests/ready.php). Проверяйте статусы, заголовки и тела по заявленным схемам. PHP-сигнатура JsonResponse не проверяет поля сериализованного JSON.
@@ -208,6 +212,7 @@ docker compose run --build --rm schema
 docker compose run --build --rm schema --check
 docker compose up -d --build --wait
 docker compose exec -T app php tests/language.php
+docker compose exec -T app php vendor/bin/phpunit tests/SchemaTextTest.php --do-not-cache-result
 ~~~
 
 При регистрации импорта и замера ответы 202 и 200 содержат в Location путь из data.status_url. Повтор с тем же ключом и содержимым сохраняет ID. Сквозной тест tests/projects.php сверяет путь с проектом и ID, читает состояние через GET и проверяет, что пропуск или подмена Location на повторе обнаруживаются.

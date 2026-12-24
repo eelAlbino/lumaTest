@@ -236,4 +236,71 @@ final class ProjectsTest extends TestCase
         }
     }
 
+    /** GET через ядро Laravel, включая ошибки маршрутизации и валидации. */
+    private function get(string $suffix = '', int $status = 200): array
+    {
+        $request = Request::create('/api/projects'.$suffix, server: ['HTTP_ACCEPT' => 'application/json']);
+        $response = $this->http->handle($request);
+        self::assertSame($status, $response->getStatusCode(), $suffix);
+        self::assertSame('application/json', $response->headers->get('Content-Type'));
+
+        return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /** На пустой базе и за последней страницей возвращаем тот же формат метаданных. */
+    public function testProjectPages(): void
+    {
+        self::assertSame(['data' => [], 'meta' => ['page' => 1, 'per_page' => 20, 'has_more' => false]], $this->get());
+        $rows = [];
+        foreach (range(1, 3) as $i) {
+            $input = $this->examples['create'];
+            $input['brand']['name'] .= " $i";
+            $saved = $this->post($input)['data'];
+            array_unshift($rows, ['id' => $saved['id'], 'name' => $saved['brand']['name'], 'domain' => $saved['brand']['domain']]);
+        }
+        DB::enableQueryLog();
+        self::assertSame(['data' => array_slice($rows, 0, 2), 'meta' => ['page' => 1, 'per_page' => 2, 'has_more' => true]],
+            $this->get('?per_page=2'));
+        self::assertCount(1, DB::getQueryLog());
+        self::assertSame(['data' => [$rows[2]], 'meta' => ['page' => 2, 'per_page' => 2, 'has_more' => false]],
+            $this->get('?page=2&per_page=2'));
+        self::assertSame([], $this->get('?page=4&per_page=1')['data']);
+        self::assertFalse($this->get('?page=3&per_page=1')['meta']['has_more']);
+        self::assertSame($rows, $this->get('?per_page=100')['data']);
+        self::assertSame([], $this->get('?page=2147483647&per_page=100')['data']);
+    }
+
+    /** Массив или переполнение не должны попасть в OFFSET и LIMIT. */
+    public function testInvalidPagination(): void
+    {
+        foreach (['page=0', 'page=-1', 'page=2147483648', 'page=1.5', 'per_page=', 'per_page=0',
+            'per_page=101', 'per_page[]=1', 'per_page=1e2'] as $query) {
+            self::assertArrayHasKey(strtok($query, '=['), $this->get('?'.$query, 422)['errors']);
+        }
+    }
+
+    /** Сравниваем с POST целиком, включая порядок, пустые массивы и null у конкурента. */
+    public function testReadProject(): void
+    {
+        $input = $this->examples['create'];
+        $input['competitors'][1]['aliases'] = ['Z', 'B'];
+        $first = $this->post($input);
+        $second = $this->post(['brand' => ['name' => 'A', 'domain' => 'a.example'], 'competitors' => []]);
+        DB::enableQueryLog();
+        foreach ([$first, $second] as $saved) {
+            self::assertSame($saved, $this->get('/'.$saved['data']['id']));
+        }
+        self::assertCount(2, DB::getQueryLog());
+    }
+
+    /** Проверяем неизвестный bigint, ведущий ноль и выход за диапазон до обращения к БД. */
+    public function testMissingProject(): void
+    {
+        $id = $this->post($this->examples['create'])['data']['id'];
+        DB::enableQueryLog();
+        foreach (['0', '-1', '0'.$id, 'abc', '9223372036854775808', PHP_INT_MAX] as $value) {
+            self::assertSame('missing', $this->get('/'.$value, 404)['code']);
+        }
+        self::assertCount(1, DB::getQueryLog());
+    }
 }

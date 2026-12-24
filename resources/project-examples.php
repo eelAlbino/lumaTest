@@ -15,6 +15,14 @@ $collision = $create;
 $collision['competitors'][0]['aliases'] = ['сев.  ветер'];
 
 return [
+    'projectPage' => [
+        'data' => [['id' => 42, 'name' => 'Северный Ветер', 'domain' => 'sever-veter.ru']],
+        'meta' => ['page' => 1, 'per_page' => 20, 'has_more' => false],
+    ],
+    'invalidPage' => [
+        'message' => 'Проверьте данные проекта.',
+        'errors' => ['per_page' => ['Укажите целое число от 1 до 100.']],
+    ],
     'create' => $create,
     'collision' => $collision,
     'created' => ['data' => [

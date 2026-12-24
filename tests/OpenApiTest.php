@@ -16,7 +16,8 @@ final class OpenApiTest extends TestCase
         $missing = [];
         foreach ([
             '/api/ready'=>['get'=>[200,503]],
-            '/api/projects'=>['post'=>[201,422]],
+            '/api/projects'=>['post'=>[201,422], 'get'=>[200,422]],
+            '/api/projects/{project}'=>['get'=>[200,404]],
             '/api/projects/{project}/imports'=>['post'=>[200,202,404,409,413,422,503]],
             '/api/projects/{project}/imports/{import}'=>['get'=>[200,404]],
             '/api/projects/{project}/runs'=>['post'=>[200,202,404,409,422,503]],
@@ -193,5 +194,20 @@ final class OpenApiTest extends TestCase
         $description = $spec['paths']['/api/projects/{project}/imports']['post']['description'];
         $limit = trim(file_get_contents(__DIR__.'/fixtures/import-line-limit.txt'));
         self::assertStringContainsString($limit, $description);
+    }
+
+    /** Сверяем границы параметров Swagger с теми, которые проверяем через HTTP. */
+    public function test_project_pagination(): void
+    {
+        $spec = json_decode(file_get_contents(__DIR__.'/../public/openapi.json'), true, flags: JSON_THROW_ON_ERROR);
+        $parameters = $this->parameters($spec, $spec['paths']['/api/projects']['get']);
+        foreach (['page' => [1, 2147483647], 'per_page' => [20, 100]] as $key => [$default, $maximum]) {
+            $parameter = $parameters['query:'.$key];
+            self::assertFalse($parameter['required'] ?? false);
+            self::assertSame('integer', $parameter['schema']['type']);
+            self::assertSame(1, $parameter['schema']['minimum']);
+            self::assertSame($default, $parameter['schema']['default']);
+            self::assertSame($maximum, $parameter['schema']['maximum']);
+        }
     }
 }
